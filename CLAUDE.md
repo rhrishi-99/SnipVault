@@ -171,7 +171,7 @@ docker compose up -d db redis        # start deps only
 uv run alembic upgrade head          # apply migrations
 
 # Dev loop
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload --no-access-log   # the request middleware writes the access log
 uv run celery -A app.workers worker --loglevel=info
 uv run celery -A app.workers beat --loglevel=info
 

@@ -4,6 +4,9 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.162.7",
+    "prometheus-client>=0.26.0",
+    "pydantic-settings>=2.16.3",
+    "structlog>=26.1.0",
     "uvicorn>=0.54.0",
 ]
 

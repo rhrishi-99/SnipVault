@@ -6,13 +6,26 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest
+from fastapi import FastAPI
 
+from app.core.config import Settings
 from app.main import create_app
 
 
 @pytest.fixture
-async def client() -> AsyncIterator[httpx.AsyncClient]:
-    """An HTTP client that calls a fresh app in memory, with no server or network."""
-    transport = httpx.ASGITransport(app=create_app())
+def settings() -> Settings:
+    """Test settings that ignore any developer `.env` file."""
+    return Settings(_env_file=None, environment="test", log_level="debug", log_json=False)
+
+
+@pytest.fixture
+def app(settings: Settings) -> FastAPI:
+    return create_app(settings)
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    """An HTTP client that calls the app in memory, with no server or network."""
+    transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
