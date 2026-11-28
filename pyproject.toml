@@ -44,7 +44,7 @@ select = [
 ]
 
 [tool.ruff.lint.isort]
-# Enforces CLAUDE.md's "from __future__ import annotations at the top of every module".
+# Project convention: every module starts with `from __future__ import annotations`.
 required-imports = ["from __future__ import annotations"]
 
 [tool.ruff.lint.per-file-ignores]
@@ -54,7 +54,7 @@ required-imports = ["from __future__ import annotations"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-# strict doesn't ban writing `Any` explicitly; CLAUDE.md does, so turn it on.
+# strict doesn't ban writing `Any` explicitly; the project bans it in app/, so turn it on.
 disallow_any_explicit = true
 # Teaches mypy each Pydantic model's real constructor (its fields), instead of
 # the generic `__init__(**data: Any)` it would otherwise see.
