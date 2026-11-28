@@ -1,4 +1,8 @@
-"""Collects every endpoint router under the ``/v1`` prefix."""
+"""Collects every versioned endpoint router.
+
+No prefix here: each router carries ``V1_PREFIX`` itself (see ``app/api/__init__.py``).
+To add a feature, append its router to ``FEATURE_ROUTERS``.
+"""
 
 from __future__ import annotations
 
@@ -6,5 +10,8 @@ from fastapi import APIRouter
 
 from app.api import health
 
-api_router = APIRouter(prefix="/v1")
-api_router.include_router(health.router)
+FEATURE_ROUTERS: tuple[APIRouter, ...] = (health.router,)
+
+api_router = APIRouter()
+for _router in FEATURE_ROUTERS:
+    api_router.include_router(_router)

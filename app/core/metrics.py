@@ -1,0 +1,37 @@
+"""The single Prometheus registry for the app, and the metrics registered on it.
+
+Metrics are module-level because Prometheus collectors are process-wide by
+design: registering the same name twice in one registry is an error. Every
+metric is named ``snipvault_<subsystem>_<what>_<unit>`` and documented in
+``docs/metrics.md``.
+"""
+
+from __future__ import annotations
+
+from prometheus_client import (
+    GC_COLLECTOR,
+    PLATFORM_COLLECTOR,
+    PROCESS_COLLECTOR,
+    CollectorRegistry,
+    Counter,
+    Histogram,
+)
+
+registry = CollectorRegistry(auto_describe=True)
+for _collector in (PROCESS_COLLECTOR, PLATFORM_COLLECTOR, GC_COLLECTOR):
+    registry.register(_collector)
+
+HTTP_REQUESTS = Counter(
+    "snipvault_http_requests_total",
+    "HTTP requests handled, by method, route template, and status code.",
+    ["method", "route", "status"],
+    registry=registry,
+)
+
+HTTP_REQUEST_DURATION = Histogram(
+    "snipvault_http_request_duration_seconds",
+    "Time from receiving a request to sending its response, by method and route template.",
+    ["method", "route"],
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0),
+    registry=registry,
+)
