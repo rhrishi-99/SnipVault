@@ -1,0 +1,30 @@
+# Metrics
+
+Prometheus scrapes `GET /metrics`. All metrics live in the single registry in
+`app/core/metrics.py`, and every app metric is named `snipvault_<subsystem>_<what>_<unit>`.
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `snipvault_http_requests_total` | counter | `method`, `route`, `status` | HTTP requests handled |
+| `snipvault_http_request_duration_seconds` | histogram | `method`, `route` | Time to respond |
+
+**`route` is the route template** (`/v1/snippets/{id}`), never the raw URL, so the number of
+label values stays fixed no matter how many snippets exist. Requests that match no route share
+the label `<unmatched>`.
+
+Also exported: the standard `process_*`, `python_info`, and `python_gc_*` metrics.
+
+## Useful queries
+
+```promql
+# Requests per second, by route
+sum by (route) (rate(snipvault_http_requests_total[5m]))
+
+# Share of requests that are server errors
+sum(rate(snipvault_http_requests_total{status=~"5.."}[5m]))
+  / sum(rate(snipvault_http_requests_total[5m]))
+
+# 95th percentile latency, by route
+histogram_quantile(0.95,
+  sum by (le, route) (rate(snipvault_http_request_duration_seconds_bucket[5m])))
+```

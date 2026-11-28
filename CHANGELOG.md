@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- Settings from `SNIPVAULT_*` environment variables (pydantic-settings), with `.env.example`.
+- Structured logging with structlog: JSON in production, console locally; every log line
+  carries the request ID.
+- Request middleware: `X-Request-ID` handling, one access-log line per request, request
+  metrics, and a safe 500 for unhandled exceptions.
+- RFC 7807 problem responses for every error, with `AppError` types for services to raise.
+- Prometheus metrics endpoint `GET /metrics` with request count and latency.
+- `GET /v1/health` liveness endpoint and the FastAPI application factory.
+- Project tooling: uv, Ruff, mypy (strict), pytest with coverage.
+- Project description: spec, data model, and milestone plan.
