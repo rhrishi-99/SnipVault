@@ -1,0 +1,33 @@
+# Local development dependencies. Start them with:  docker compose up -d db redis
+# Credentials here are for local development only; production gets real secrets from
+# its environment. Host ports are configurable so they don't clash with local installs.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: snipvault
+      POSTGRES_PASSWORD: snipvault
+      POSTGRES_DB: snipvault
+    ports:
+      - "${SNIPVAULT_DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U snipvault -d snipvault"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${SNIPVAULT_REDIS_HOST_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
