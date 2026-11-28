@@ -211,7 +211,7 @@ The `uv run` commands above are the reference. `make` isn't installed on Windows
 
 - `.env` is gitignored. Commit `.env.example` with dummy values.
 - Never commit secrets. If one leaks, rotate immediately and rewrite history.
-- Rate limits are load-bearing, not decorative. Do not add unauthenticated endpoints without a rate limit.
+- Rate limits are load-bearing, not decorative. Do not add unauthenticated endpoints without a rate limit. Only exception: `GET /v1/health`, which infrastructure probes (k8s, load balancers) poll every few seconds and must never be throttled.
 - SQL injection: SQLAlchemy parameterization protects us — never build queries by string concatenation.
 - CORS is off by default. Enable per-route only if needed.
 

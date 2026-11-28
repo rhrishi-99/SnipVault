@@ -2,7 +2,10 @@
 name = "snipvault"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "fastapi>=0.162.7",
+    "uvicorn>=0.54.0",
+]
 
 [tool.uv]
 # Use only uv-downloaded Pythons: identical interpreter on every machine and in CI,
@@ -11,6 +14,7 @@ python-preference = "only-managed"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -52,6 +56,14 @@ python_version = "3.12"
 strict = true
 # strict doesn't ban writing `Any` explicitly; CLAUDE.md does, so turn it on.
 disallow_any_explicit = true
+# Teaches mypy each Pydantic model's real constructor (its fields), instead of
+# the generic `__init__(**data: Any)` it would otherwise see.
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_typed = true             # HealthResponse(status=123) becomes a type error
+init_forbid_extra = true      # HealthResponse(stauts="ok") (typo) becomes a type error
+warn_required_dynamic_aliases = true
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
