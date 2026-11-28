@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- PostgreSQL schema (users, snippets, tags, share links, refresh tokens) with async SQLAlchemy,
+  CHECK constraints for every spec limit, and indexes for each planned query.
+- Alembic migrations (async), with tests that fail on model/migration drift and round-trip
+  every migration.
+- `docker-compose.yml` with Postgres 16 and Redis 7 for local development.
+- Integration tests against a real Postgres via testcontainers.
 - Settings from `SNIPVAULT_*` environment variables (pydantic-settings), with `.env.example`.
 - Structured logging with structlog: JSON in production, console locally; every log line
   carries the request ID.
@@ -17,3 +23,8 @@ All notable changes to this project are documented here. The format follows
 - `GET /v1/health` liveness endpoint and the FastAPI application factory.
 - Project tooling: uv, Ruff, mypy (strict), pytest with coverage.
 - Project description: spec, data model, and milestone plan.
+
+### Changed
+- The server starts with `uvicorn app.main:create_app --factory`; there is no module-level
+  app.
+- `SNIPVAULT_DATABASE_URL` is required.

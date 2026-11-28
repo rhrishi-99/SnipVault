@@ -4,26 +4,30 @@ A self-hosted code snippet manager with a REST API, built as a production-shaped
 backend.
 
 > **Status:** in development. Done so far: app skeleton, health check, configuration,
-> structured logging, RFC 7807 errors, and Prometheus metrics. See the
-> [milestone plan](project_description.md#milestones).
+> structured logging, RFC 7807 errors, Prometheus metrics, and the PostgreSQL schema with
+> migrations. See the [milestone plan](project_description.md#milestones).
 
 ## What this project demonstrates
 
 - **API design**: versioned REST API (`/v1`) on FastAPI, with consistent RFC 7807 errors
+- **Data modelling**: PostgreSQL with constraints that enforce every business limit, indexes
+  matched to each query, reversible Alembic migrations tested in CI
 - **Observability**: structured JSON logs with request IDs, Prometheus metrics by route
+- **Testing**: integration tests against a real Postgres (testcontainers), never a mock
 - **Code quality**: strict typing (mypy `--strict`, no `Any`), Ruff, high test coverage
-- **Coming next**: PostgreSQL + Alembic, JWT auth with refresh-token rotation, Redis caching,
-  Celery jobs, hand-written data structures (trie, LRU, token bucket), Docker, CI, Kubernetes,
-  and Terraform
+- **Coming next**: JWT auth with refresh-token rotation, Redis caching, Celery jobs,
+  hand-written data structures (trie, LRU, token bucket), Docker, CI, Kubernetes, and Terraform
 
 ## Quickstart
 
-Requires [uv](https://docs.astral.sh/uv/). It downloads the right Python (3.12) itself.
+Requires [uv](https://docs.astral.sh/uv/) (it downloads Python 3.12 itself) and Docker.
 
 ```bash
 uv sync                                          # install dependencies
-cp .env.example .env                             # optional: local settings
-uv run uvicorn app.main:app --reload --no-access-log
+cp .env.example .env                             # local settings
+docker compose up -d db redis                    # Postgres (host port 5433) and Redis
+uv run alembic upgrade head                      # create the schema
+uv run uvicorn app.main:create_app --factory --reload --no-access-log
 ```
 
 Then open http://localhost:8000/docs for the interactive API docs, or:
@@ -39,12 +43,13 @@ curl http://localhost:8000/metrics               # Prometheus metrics
 uv run ruff check .          # lint
 uv run ruff format --check . # formatting
 uv run mypy app              # type check
-uv run pytest --cov=app      # tests with coverage
+uv run pytest --cov=app      # tests with coverage (integration tests need Docker running)
 ```
 
 ## Docs
 
 - [Project description](project_description.md): features, data model, milestones
+- [Database](docs/database.md): tables, constraints, indexes, migrations
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)
 - [API changelog](docs/api-changelog.md)

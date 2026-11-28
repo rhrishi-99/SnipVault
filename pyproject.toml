@@ -3,9 +3,12 @@ name = "snipvault"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "fastapi>=0.162.7",
     "prometheus-client>=0.26.0",
     "pydantic-settings>=2.16.3",
+    "sqlalchemy[asyncio]>=2.1.9",
     "structlog>=26.1.0",
     "uvicorn>=0.54.0",
 ]
@@ -23,6 +26,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
+    "testcontainers[postgres]>=4.15.0",
 ]
 
 # ---------------------------------------------------------------- Ruff
@@ -51,7 +55,10 @@ select = [
 required-imports = ["from __future__ import annotations"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]  # S101 bans assert; pytest tests are built on assert
+"tests/**" = [
+    "S101",        # bans assert; pytest tests are built on assert
+    "S105", "S106", # "hardcoded password": tests use fake credentials on purpose
+]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]

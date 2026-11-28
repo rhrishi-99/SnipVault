@@ -7,15 +7,26 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 from fastapi import FastAPI
+from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.main import create_app
+
+# Never connected to: the engine is lazy, and tests that need a real database
+# use the `db_settings` fixture from tests/integration/conftest.py instead.
+UNUSED_DATABASE_URL = "postgresql+asyncpg://unused:unused@127.0.0.1:1/unused"
 
 
 @pytest.fixture
 def settings() -> Settings:
     """Test settings that ignore any developer `.env` file."""
-    return Settings(_env_file=None, environment="test", log_level="debug", log_json=False)
+    return Settings(
+        _env_file=None,
+        environment="test",
+        log_level="debug",
+        log_json=False,
+        database_url=SecretStr(UNUSED_DATABASE_URL),
+    )
 
 
 @pytest.fixture

@@ -1,8 +1,17 @@
-"""Application factory and ASGI entrypoint."""
+"""Application factory.
+
+Run with ``uvicorn app.main:create_app --factory``. There is deliberately no
+module-level ``app``: building one at import time would read settings and
+fail wherever ``SNIPVAULT_DATABASE_URL`` isn't set, including tests.
+"""
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.api import metrics
 from app.api.router import api_router
@@ -10,6 +19,15 @@ from app.core.config import Settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.db.session import build_engine, build_sessionmaker
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Runs around the server's lifetime: close the DB connection pool on shutdown."""
+    yield
+    engine: AsyncEngine = app.state.engine
+    await engine.dispose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -20,14 +38,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             Tests pass their own.
 
     Returns:
-        The configured app. Tests call this for a fresh app per test; the
-        server uses the module-level ``app`` below.
+        The configured app, with its own engine and session factory on ``app.state``.
     """
     settings = settings or Settings()
     configure_logging(settings.log_level, json=settings.log_json)
 
-    app = FastAPI(title="SnipVault", version="0.1.0")
+    app = FastAPI(title="SnipVault", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
+    app.state.engine = build_engine(settings)
+    app.state.sessionmaker = build_sessionmaker(app.state.engine)
+
     register_exception_handlers(app)
     # Added last, so it wraps everything else: it must see every request and
     # catch any exception that escapes the app.
@@ -36,7 +56,3 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(api_router)
     app.include_router(metrics.router)
     return app
-
-
-# Entrypoint for `uvicorn app.main:app`.
-app = create_app()

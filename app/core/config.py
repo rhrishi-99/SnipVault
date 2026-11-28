@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["debug", "info", "warning", "error", "critical"]
@@ -25,3 +26,10 @@ class Settings(BaseSettings):
     log_level: LogLevel = "info"
     # JSON for machines (prod, log shipping); human-readable console output for dev.
     log_json: bool = True
+
+    # Required, no default: contains a password. SecretStr keeps it out of reprs and logs.
+    # Format: postgresql+asyncpg://user:password@host:port/dbname
+    database_url: SecretStr
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    db_echo: bool = False

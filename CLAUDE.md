@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Web framework**: FastAPI (async)
 - **ORM**: SQLAlchemy 2.x (async, `select()` style — no legacy `Query`)
 - **Migrations**: Alembic
-- **DB**: PostgreSQL 16
+- **DB**: PostgreSQL 16, via the `asyncpg` driver (URLs are `postgresql+asyncpg://...`)
 - **Cache / broker**: Redis 7
 - **Background jobs**: Celery + Celery Beat
 - **Server**: uvicorn (dev), gunicorn+uvicorn workers (prod)
@@ -167,11 +167,12 @@ docs/
 ```bash
 # Setup
 uv sync                              # install deps
-docker compose up -d db redis        # start deps only
+cp .env.example .env                 # local settings (gitignored); includes SNIPVAULT_DATABASE_URL
+docker compose up -d db redis        # start deps only (Postgres on host port 5433, see below)
 uv run alembic upgrade head          # apply migrations
 
 # Dev loop
-uv run uvicorn app.main:app --reload --no-access-log   # the request middleware writes the access log
+uv run uvicorn app.main:create_app --factory --reload --no-access-log   # no module-level app; middleware writes the access log
 uv run celery -A app.workers worker --loglevel=info
 uv run celery -A app.workers beat --loglevel=info
 
@@ -200,6 +201,10 @@ uv run locust -f tests/load/locustfile.py --host http://localhost:8000
 ```
 
 The `uv run` commands above are the reference. `make` isn't installed on Windows by default, so if a `Makefile` is added, treat it as a shortcut, not the only way to run something.
+
+**Ports:** compose maps Postgres to host port **5433** (not 5432) so it can't collide with a locally installed Postgres. Override with `SNIPVAULT_DB_HOST_PORT` / `SNIPVAULT_REDIS_HOST_PORT`.
+
+**Migrations:** after changing `app/db/models.py`, run `alembic revision --autogenerate`, then *read the generated file* before committing. Autogenerate misses some changes (e.g. renames look like drop + add). `tests/integration/test_database.py` fails if models and migrations drift, and round-trips every migration (downgrade to base, upgrade to head).
 
 **On Windows:**
 - Celery's default `prefork` pool doesn't work on Windows. Run the worker with `--pool=solo` locally, or run it through `docker compose`.
