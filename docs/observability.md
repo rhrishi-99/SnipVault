@@ -11,7 +11,7 @@ Three signals, each answering a different question:
 ## Running it locally
 
 ```bash
-docker compose --profile observability up -d prometheus grafana
+SNIPVAULT_PROMETHEUS_CONFIG=prometheus.host.yml docker compose --profile observability up -d prometheus grafana
 uv run uvicorn app.main:create_app --factory --no-access-log              # API on :8000
 uv run celery -A app.workers worker --pool=threads --loglevel=info         # worker metrics on :9101
 ```
@@ -20,7 +20,10 @@ uv run celery -A app.workers worker --pool=threads --loglevel=info         # wor
   no login locally).
 - Prometheus: <http://localhost:9090> (Status → Targets should show both jobs `UP`).
 
-Prometheus reaches the processes on the host through `host.docker.internal`.
+Prometheus reaches the processes on the host through `host.docker.internal`: start it with
+`SNIPVAULT_PROMETHEUS_CONFIG=prometheus.host.yml` for that setup. With the full stack in
+Docker (`docker compose --profile observability up --build`), the default config scrapes the
+`api` and `worker` containers directly.
 
 ## The dashboard
 
