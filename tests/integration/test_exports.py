@@ -13,10 +13,12 @@ from collections.abc import AsyncIterator, Iterator
 
 import httpx
 import pytest
+import structlog
 from celery.contrib.testing.worker import start_worker
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import delete
+from structlog.testing import capture_logs
 
 from app.core.celery import (
     EXPORT_TASK,
@@ -26,6 +28,7 @@ from app.core.celery import (
     create_celery,
 )
 from app.core.config import Settings
+from app.core.metrics import registry
 from app.db.models import User
 from app.main import create_app
 from app.workers.tasks import register_tasks
@@ -157,3 +160,37 @@ async def test_export_answers_503_when_the_queue_is_down(
 
     assert start.status_code == status.status_code == 503
     assert start.headers["retry-after"] == "30"
+
+
+# ------------------------------------------------------------------ observability
+
+
+async def test_job_logs_carry_the_enqueuing_request_id_and_job_metrics_are_recorded(
+    worker: None, client: httpx.AsyncClient
+) -> None:
+    headers = await login_new_user(client)
+    labels = {"task": EXPORT_TASK, "outcome": "succeeded"}
+    completed_before = registry.get_sample_value("snipvault_jobs_completed_total", labels) or 0.0
+    enqueued_before = (
+        registry.get_sample_value("snipvault_jobs_enqueued_total", {"task": EXPORT_TASK}) or 0.0
+    )
+
+    with capture_logs(processors=[structlog.contextvars.merge_contextvars]) as logs:
+        started = await client.post("/v1/exports", headers=headers)
+        await wait_for(client, started.json()["status_url"], headers)
+
+    request_id = started.headers["x-request-id"]
+    [built] = [entry for entry in logs if entry["event"] == "export_built"]
+    assert built["request_id"] == request_id  # the API request that enqueued it
+    assert built["task_id"] == started.json()["job_id"]
+    assert registry.get_sample_value("snipvault_jobs_enqueued_total", {"task": EXPORT_TASK}) == (
+        enqueued_before + 1
+    )
+    assert registry.get_sample_value("snipvault_jobs_completed_total", labels) == (
+        completed_before + 1
+    )
+    duration = registry.get_sample_value(
+        "snipvault_job_duration_seconds_count", {"task": EXPORT_TASK}
+    )
+    assert duration is not None
+    assert duration >= 1
