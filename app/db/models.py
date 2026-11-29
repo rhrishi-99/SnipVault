@@ -10,7 +10,6 @@ would fail anyway, so queries must load related rows explicitly
 
 from __future__ import annotations
 
-import enum
 import uuid
 from datetime import datetime
 
@@ -30,20 +29,29 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.domain import CODE_MAX_BYTES, LANGUAGE_PATTERN, TAG_PATTERN, Visibility
 from app.db.base import Base
 
-CODE_MAX_BYTES = 100 * 1024
-LANGUAGE_PATTERN = r"^[a-z0-9][a-z0-9+#._-]{0,31}$"
-TAG_PATTERN = r"^[a-z0-9-]{1,32}$"
-
-
-class Visibility(enum.StrEnum):
-    PRIVATE = "private"
-    PUBLIC = "public"
+__all__ = [
+    "CODE_MAX_BYTES",
+    "Base",
+    "RefreshToken",
+    "ShareLink",
+    "Snippet",
+    "Tag",
+    "User",
+    "Visibility",
+    "snippet_tags",
+]
 
 
 def _created_at() -> Mapped[datetime]:
-    return mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # clock_timestamp(), not now(): now() is the *transaction's* start time, so
+    # rows inserted in one transaction would share a timestamp and "newest first"
+    # ordering between them would be arbitrary.
+    return mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp(), nullable=False
+    )
 
 
 snippet_tags = Table(
@@ -121,11 +129,17 @@ class Snippet(Base):
     views: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True),
+        server_default=func.clock_timestamp(),
+        onupdate=func.clock_timestamp(),
     )
 
     owner: Mapped[User] = relationship(back_populates="snippets", lazy="raise")
-    tags: Mapped[list[Tag]] = relationship(secondary=snippet_tags, lazy="raise")
+    # passive_deletes: when a snippet is deleted, the database's ON DELETE CASCADE
+    # removes its snippet_tags rows; the ORM doesn't load them just to delete them.
+    tags: Mapped[list[Tag]] = relationship(
+        secondary=snippet_tags, lazy="raise", passive_deletes=True
+    )
 
 
 class Tag(Base):

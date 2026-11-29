@@ -49,6 +49,12 @@ class AppError(Exception):
         self.headers: Mapping[str, str] = headers or {}
 
 
+class BadRequestError(AppError):
+    """Well-formed request whose content can't be used (e.g. a corrupted cursor)."""
+
+    status = HTTPStatus.BAD_REQUEST
+
+
 class NotFoundError(AppError):
     status = HTTPStatus.NOT_FOUND
 

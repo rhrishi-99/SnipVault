@@ -46,7 +46,11 @@ def run_migrations_offline() -> None:
 
 
 def _run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        compare_server_default=True,  # also catch column defaults that drift from the models
+    )
     with context.begin_transaction():
         context.run_migrations()
 
