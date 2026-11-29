@@ -167,7 +167,7 @@ async def test_deleting_user_deletes_their_snippets_and_tag_links(
 
 
 @pytest.fixture
-def db_app(db_settings: Settings) -> FastAPI:
+def app_with_real_sessions(db_settings: Settings) -> FastAPI:
     app = create_app(db_settings)
 
     @app.get("/test/user-count")
@@ -178,9 +178,9 @@ def db_app(db_settings: Settings) -> FastAPI:
     return app
 
 
-async def test_request_gets_a_working_session(db_app: FastAPI) -> None:
-    async with db_app.router.lifespan_context(db_app):
-        transport = httpx.ASGITransport(app=db_app)
+async def test_request_gets_a_working_session(app_with_real_sessions: FastAPI) -> None:
+    async with app_with_real_sessions.router.lifespan_context(app_with_real_sessions):
+        transport = httpx.ASGITransport(app=app_with_real_sessions)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             response = await client.get("/test/user-count")
 
