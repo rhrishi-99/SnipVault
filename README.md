@@ -1,5 +1,7 @@
 # SnipVault
 
+[![CI](https://github.com/rhrishi-99/SnipVault/actions/workflows/ci.yml/badge.svg)](https://github.com/rhrishi-99/SnipVault/actions/workflows/ci.yml)
+
 A self-hosted code snippet manager with a REST API, built as a production-shaped Python
 backend.
 
@@ -33,10 +35,23 @@ backend.
   version on every read; the app keeps working when Redis is down (tested)
 - **Background jobs**: Celery exports (enqueue, return a job ID, poll), Beat-scheduled
   clean-up, idempotent tasks with late acks; tested end to end with a real worker
-- **Coming next**: Docker, CI,
+- **Shipping**: multi-stage non-root Docker image, full-stack docker compose behind nginx,
+  and GitHub Actions CI that ends by booting the whole stack and smoke-testing it
+- **Coming next**:
   Kubernetes, and Terraform
 
-## Quickstart
+## Quickstart: the whole system in Docker
+
+```bash
+cp .env.example .env    # set SNIPVAULT_JWT_SECRET to a random value
+docker compose up --build
+```
+
+Then open http://localhost:8080/docs. That runs nginx, the API, a Celery worker and Beat,
+Postgres, and Redis; add `--profile observability` for Prometheus and Grafana
+(http://localhost:3000).
+
+## Developing locally
 
 Requires [uv](https://docs.astral.sh/uv/) (it downloads Python 3.12 itself) and Docker.
 
@@ -83,6 +98,7 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 - [Caching and autocomplete](docs/caching.md): two-tier cache, version validation, Redis outages
 - [Background jobs](docs/background-jobs.md): Celery, exports, share links, scheduled purges
 - [Observability](docs/observability.md): dashboard, alerts, following a request into its jobs
+- [Deployment](docs/deployment.md): image, compose stack, nginx, CI
 - [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)

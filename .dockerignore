@@ -1,0 +1,21 @@
+# Keep the build context (and so the image) to what the app needs.
+# .env is excluded on purpose: secrets come from the environment at runtime, never the image.
+.env
+.env.*
+!.env.example
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+.ruff_cache
+.mypy_cache
+.pytest_cache
+.hypothesis
+.coverage
+htmlcov
+tests
+docs
+infra
+ops
+*.md

@@ -21,7 +21,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **DB**: PostgreSQL 16, via the `asyncpg` driver (URLs are `postgresql+asyncpg://...`)
 - **Cache / broker**: Redis 7
 - **Background jobs**: Celery + Celery Beat
-- **Server**: uvicorn (dev), gunicorn+uvicorn workers (prod)
+- **Server**: uvicorn, one process per container in production (scale with replicas, not gunicorn workers: caches, rate limits, and metrics are per process; see `docs/deployment.md`)
 - **Auth**: PyJWT (tokens), argon2-cffi (password hashing)
 - **Config**: pydantic-settings
 - **Tests**: pytest, pytest-asyncio, pytest-cov, testcontainers-python, Hypothesis (property-based), httpx (async API client), locust (load)
@@ -127,7 +127,7 @@ docs/
 - **Conventional Commits.** Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`, `build`. Scope in parens: `feat(snippets): add tag filtering`.
 - Commits are small and self-contained. If a commit touches more than ~200 lines outside of generated files or migrations, it should probably be split.
 - PRs target `main`. Every PR gets a description with: **what changed**, **why**, **how tested**. Even solo PRs.
-- CI must be green before merge: Ruff, mypy, pytest, coverage ≥ 85% overall and 100% on `app/ds/`, Docker build.
+- CI must be green before merge: Ruff, mypy, pytest, coverage ≥ 85% overall and 100% on `app/ds/`, config validation, Docker build + full-stack smoke test (`.github/workflows/ci.yml`).
 - Squash-merge PRs. Keep `main` linear.
 - Tag releases as `vX.Y.Z` with a changelog entry in `CHANGELOG.md` (Keep a Changelog format).
 
@@ -197,8 +197,9 @@ uv run pytest -k lru -x                                     # match by name, sto
 uv run alembic revision --autogenerate -m "add share_links"
 uv run alembic downgrade -1
 
-# Full stack local
-docker compose up
+# Full stack local (needs SNIPVAULT_JWT_SECRET in .env): http://localhost:8080 through nginx
+docker compose up --build
+uv run python tests/smoke/stack_smoke.py          # end-to-end check against it (CI runs this too)
 
 # Load test
 uv run locust -f tests/load/locustfile.py --host http://localhost:8000
@@ -212,7 +213,6 @@ The `uv run` commands above are the reference. `make` isn't installed on Windows
 
 **On Windows:**
 - Celery's default `prefork` pool doesn't work on Windows, and the project doesn't use it anywhere: workers run `--pool=threads` (or `solo`) so each worker is one process with one metrics endpoint.
-- gunicorn only runs on Linux/macOS. It belongs in the prod container; use uvicorn on the host.
 
 ---
 
@@ -225,6 +225,8 @@ The `uv run` commands above are the reference. `make` isn't installed on Windows
 - Rate limits are load-bearing, not decorative. Do not add unauthenticated endpoints without a rate limit. Only exception: `GET /v1/health`, which infrastructure probes (k8s, load balancers) poll every few seconds and must never be throttled.
 - SQL injection: SQLAlchemy parameterization protects us — never build queries by string concatenation.
 - CORS is off by default. Enable per-route only if needed.
+- Only nginx is published in the stack. It overwrites `X-Forwarded-For` (so clients can't choose their rate-limit key) and hides `/metrics`. Never publish the API port directly while `FORWARDED_ALLOW_IPS=*`.
+- The image runs as UID 10001 and contains no `.env` (`.dockerignore`); keep it that way.
 
 ---
 

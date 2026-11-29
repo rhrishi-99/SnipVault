@@ -1,8 +1,6 @@
-# Prometheus for local development: scrapes the API and worker running on the host
-# (uvicorn on :8000, Celery worker on :9101). Start with:
-#   docker compose --profile observability up -d prometheus grafana
-# host.docker.internal resolves to the host on Docker Desktop (Windows/macOS); docker-compose.yml
-# maps it on Linux too.
+# Prometheus for the full docker-compose stack: scrapes the API and worker containers
+# directly on the internal network (nginx hides /metrics from the outside).
+# For an API and worker running on the host instead, see prometheus.host.yml.
 
 global:
   scrape_interval: 15s
@@ -15,9 +13,9 @@ scrape_configs:
   - job_name: snipvault-api
     metrics_path: /metrics
     static_configs:
-      - targets: ["host.docker.internal:8000"]
+      - targets: ["api:8000"]
 
   - job_name: snipvault-worker
     metrics_path: /
     static_configs:
-      - targets: ["host.docker.internal:9101"]
+      - targets: ["worker:9101"]

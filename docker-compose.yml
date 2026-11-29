@@ -1,6 +1,26 @@
-# Local development dependencies. Start them with:  docker compose up -d db redis
-# Credentials here are for local development only; production gets real secrets from
-# its environment. Host ports are configurable so they don't clash with local installs.
+# Two ways to use this file:
+#
+#   docker compose up -d db redis       dependencies only, for running the app on the host (uv run ...)
+#   docker compose up --build           the full stack: http://localhost:8080 (through nginx)
+#   docker compose --profile observability up --build    ... plus Prometheus :9090 and Grafana :3000
+#
+# The full stack needs SNIPVAULT_JWT_SECRET (in .env or the shell). Database and Redis
+# credentials here are for local use only; real deployments inject secrets from their
+# environment. Host ports are configurable so they don't clash with local installs.
+
+x-app: &app
+  image: snipvault:local
+  build: .
+  restart: unless-stopped
+  environment: &app-env
+    SNIPVAULT_ENVIRONMENT: prod
+    SNIPVAULT_LOG_JSON: "true"
+    SNIPVAULT_DATABASE_URL: postgresql+asyncpg://snipvault:snipvault@db:5432/snipvault
+    SNIPVAULT_REDIS_URL: redis://redis:6379/0
+    SNIPVAULT_JWT_SECRET: ${SNIPVAULT_JWT_SECRET:?set SNIPVAULT_JWT_SECRET (see .env.example)}
+  depends_on: &app-deps
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
 
 services:
   db:
@@ -29,24 +49,80 @@ services:
       timeout: 3s
       retries: 10
 
-  # Observability (opt-in): docker compose --profile observability up -d prometheus grafana
+  # ---------------------------------------------------------------- application
+
+  migrate:  # one-off: brings the schema to head, then exits; the API waits for it
+    <<: *app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    healthcheck: {disable: true}
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      # Not published to the host: only nginx (and Prometheus) on this network reach it,
+      # so trusting X-Forwarded-For from any peer here can't be abused from outside.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      <<: *app-deps
+      migrate: {condition: service_completed_successfully}
+    expose: ["8000"]
+
+  worker:
+    <<: *app
+    # threads, not prefork: one process, so one set of metrics (see docs/observability.md)
+    command: ["celery", "-A", "app.workers", "worker", "--pool=threads", "--concurrency=4", "--loglevel=info"]
+    depends_on:
+      <<: *app-deps
+      migrate: {condition: service_completed_successfully}
+    expose: ["9101"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9101/', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  beat:  # exactly one: it schedules the hourly/daily purges
+    <<: *app
+    command: ["celery", "-A", "app.workers", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    healthcheck: {disable: true}
+
+  nginx:
+    image: nginx:1.27.5-alpine
+    restart: unless-stopped
+    user: "101:101"  # the image's nginx user; listens on 8080, writes only to /tmp
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "${SNIPVAULT_HTTP_PORT:-8080}:8080"
+    depends_on:
+      api: {condition: service_healthy}
+
+  # ---------------------------------------------------------------- observability (opt-in)
   # Prometheus: http://localhost:9090   Grafana: http://localhost:3000 (dashboard "SnipVault")
+  # Scrapes the api/worker containers; for an app running on the host, set
+  # SNIPVAULT_PROMETHEUS_CONFIG=prometheus.host.yml.
+
   prometheus:
     image: prom/prometheus:v2.53.0
     profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/${SNIPVAULT_PROMETHEUS_CONFIG:-prometheus.yml}
+      - --storage.tsdb.path=/prometheus
     volumes:
       - ./ops/prometheus:/etc/prometheus:ro
     ports:
       - "${SNIPVAULT_PROMETHEUS_HOST_PORT:-9090}:9090"
     extra_hosts:
-      - "host.docker.internal:host-gateway"  # reach the API/worker on the host (Linux too)
+      - "host.docker.internal:host-gateway"  # reach an app on the host (Linux too)
 
   grafana:
     image: grafana/grafana:11.1.0
     profiles: [observability]
     depends_on: [prometheus]
     environment:
-      # Local development only: open read-only access, no login prompt.
+      # Local use only: open read-only access, no login prompt.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/snipvault.json

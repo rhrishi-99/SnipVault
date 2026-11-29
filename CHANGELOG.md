@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Production Docker image (multi-stage, uv, non-root, health check) and a full-stack
+  docker compose: migrate, API, worker, Beat, and nginx in front.
+- nginx reverse proxy: unspoofable client IPs for rate limits, request IDs, hidden
+  `/metrics`, body-size cap, hardening headers.
+- GitHub Actions CI: lint, types, tests with coverage gates, config validation, and a
+  full-stack smoke test (`tests/smoke/stack_smoke.py`).
 - Observability: SQL timing and connection-pool metrics; job metrics served by the worker on
   its own port; request IDs carried into background jobs' logs; a Grafana dashboard generated
   from code; Prometheus alert rules; Prometheus and Grafana in docker-compose (opt-in profile).
@@ -55,6 +61,9 @@ All notable changes to this project are documented here. The format follows
   counter's UPDATE.
 
 ### Changed
+- Production runs one uvicorn process per container instead of gunicorn workers.
+- Worker logs are written as plain JSON lines (Celery no longer re-wraps stdout).
+- Line endings are normalized to LF (`.gitattributes`).
 - Row timestamps default to `clock_timestamp()` instead of `now()` (new migration), so rows
   inserted in one transaction still get distinct, ordered `created_at` values.
 - The migration drift check also compares column defaults.
