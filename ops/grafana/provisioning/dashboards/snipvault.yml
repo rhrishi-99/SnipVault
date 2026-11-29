@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: snipvault
+    folder: SnipVault
+    type: file
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards
