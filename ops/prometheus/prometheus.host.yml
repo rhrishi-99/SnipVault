@@ -1,6 +1,6 @@
-# Prometheus for local development: scrapes the API and worker running on the host
+# Prometheus when the API and worker run on the host (uv run ...), not in containers:
 # (uvicorn on :8000, Celery worker on :9101). Start with:
-#   docker compose --profile observability up -d prometheus grafana
+#   SNIPVAULT_PROMETHEUS_CONFIG=prometheus.host.yml docker compose --profile observability up -d prometheus grafana
 # host.docker.internal resolves to the host on Docker Desktop (Windows/macOS); docker-compose.yml
 # maps it on Linux too.
 
