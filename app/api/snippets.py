@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api import V1_PREFIX
-from app.api.deps import CurrentUser, OptionalUser, Session
+from app.api.deps import Cache, CurrentUser, OptionalUser, Session, user_rate_limit
 from app.api.schemas.snippets import (
     Language,
     SnippetCreate,
@@ -22,12 +22,16 @@ from app.core.domain import PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX
 from app.core.rate_limit import rate_limit
 from app.db.models import Snippet
 from app.services import snippets as snippet_service
+from app.services.cache import SnippetContent
 from app.services.pagination import Page
 
 router = APIRouter(prefix=V1_PREFIX, tags=["snippets"])
 
 # Reachable without logging in, so rate-limited per client IP.
 _public_read_limit = Depends(rate_limit("public_read", capacity=120, per_seconds=60))
+# Authenticated endpoints are limited per user.
+_user_read_limit = Depends(user_rate_limit("user_reads", capacity=300, per_seconds=60))
+_user_write_limit = Depends(user_rate_limit("user_writes", capacity=60, per_seconds=60))
 
 Cursor = Annotated[
     str | None, Query(max_length=512, description="`next_cursor` from the previous page")
@@ -35,28 +39,32 @@ Cursor = Annotated[
 Limit = Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)]
 
 
-def _summary_fields(snippet: Snippet) -> dict[str, object]:
-    return {
-        "id": snippet.id,
-        "owner_id": snippet.owner_id,
-        "title": snippet.title,
-        "description": snippet.description,
-        "language": snippet.language,
-        "tags": sorted(tag.name for tag in snippet.tags),
-        "visibility": snippet.visibility,
-        "views": snippet.views,
-        "created_at": snippet.created_at,
-        "updated_at": snippet.updated_at,
-    }
+def _detail(content: SnippetContent, views: int) -> SnippetResponse:
+    return SnippetResponse(
+        id=content.id,
+        owner_id=content.owner_id,
+        title=content.title,
+        description=content.description,
+        code=content.code,
+        language=content.language,
+        tags=list(content.tags),
+        visibility=content.visibility,
+        views=views,
+        created_at=content.created_at,
+        updated_at=content.updated_at,
+    )
 
 
-def _detail(snippet: Snippet) -> SnippetResponse:
-    return SnippetResponse.model_validate(_summary_fields(snippet) | {"code": snippet.code})
+def _from_model(snippet: Snippet) -> SnippetResponse:
+    return _detail(SnippetContent.from_model(snippet), snippet.views)
 
 
 def _page(page: Page[Snippet]) -> SnippetPage:
     return SnippetPage(
-        items=[SnippetSummary.model_validate(_summary_fields(s)) for s in page.items],
+        items=[
+            SnippetSummary.model_validate(_from_model(s).model_dump(exclude={"code"}))
+            for s in page.items
+        ],
         next_cursor=page.next_cursor,
     )
 
@@ -66,9 +74,10 @@ def _page(page: Page[Snippet]) -> SnippetPage:
     summary="Create a snippet",
     response_model=SnippetResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[_user_write_limit],
 )
 async def create_snippet(
-    body: SnippetCreate, user: CurrentUser, session: Session
+    body: SnippetCreate, user: CurrentUser, session: Session, cache: Cache
 ) -> SnippetResponse:
     new = snippet_service.NewSnippet(
         title=body.title,
@@ -78,10 +87,15 @@ async def create_snippet(
         visibility=body.visibility,
         tags=body.tags,
     )
-    return _detail(await snippet_service.create_snippet(session, user.id, new))
+    return _from_model(await snippet_service.create_snippet(session, cache, user.id, new))
 
 
-@router.get("/snippets", summary="List your snippets", response_model=SnippetPage)
+@router.get(
+    "/snippets",
+    summary="List your snippets",
+    response_model=SnippetPage,
+    dependencies=[_user_read_limit],
+)
 async def list_my_snippets(
     user: CurrentUser,
     session: Session,
@@ -105,20 +119,25 @@ async def list_my_snippets(
     dependencies=[_public_read_limit],
 )
 async def get_snippet(
-    snippet_id: uuid.UUID, viewer: OptionalUser, session: Session
+    snippet_id: uuid.UUID, viewer: OptionalUser, session: Session, cache: Cache
 ) -> SnippetResponse:
     viewer_id = viewer.id if viewer is not None else None
-    return _detail(await snippet_service.view_snippet(session, snippet_id, viewer_id))
+    view = await snippet_service.view_snippet(session, cache, snippet_id, viewer_id)
+    return _detail(view.content, view.views)
 
 
 @router.patch(
-    "/snippets/{snippet_id}", summary="Update your snippet", response_model=SnippetResponse
+    "/snippets/{snippet_id}",
+    summary="Update your snippet",
+    response_model=SnippetResponse,
+    dependencies=[_user_write_limit],
 )
 async def update_snippet(
-    snippet_id: uuid.UUID, body: SnippetUpdate, user: CurrentUser, session: Session
+    snippet_id: uuid.UUID, body: SnippetUpdate, user: CurrentUser, session: Session, cache: Cache
 ) -> SnippetResponse:
     changes: snippet_service.SnippetChanges = body.model_dump(exclude_unset=True)  # type: ignore[assignment]  # keys and types match SnippetUpdate's fields
-    return _detail(await snippet_service.update_snippet(session, snippet_id, user.id, changes))
+    updated = await snippet_service.update_snippet(session, cache, snippet_id, user.id, changes)
+    return _from_model(updated)
 
 
 @router.delete(
@@ -126,9 +145,12 @@ async def update_snippet(
     summary="Delete your snippet",
     response_model=None,
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[_user_write_limit],
 )
-async def delete_snippet(snippet_id: uuid.UUID, user: CurrentUser, session: Session) -> Response:
-    await snippet_service.delete_snippet(session, snippet_id, user.id)
+async def delete_snippet(
+    snippet_id: uuid.UUID, user: CurrentUser, session: Session, cache: Cache
+) -> Response:
+    await snippet_service.delete_snippet(session, cache, snippet_id, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

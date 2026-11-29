@@ -438,3 +438,19 @@ async def test_cursor_with_naive_timestamp_is_400(
     response = await db_client.get("/v1/snippets", params={"cursor": cursor}, headers=ada)
 
     assert response.status_code == 400
+
+
+async def test_viewing_does_not_change_updated_at(
+    db_client: httpx.AsyncClient, ada: dict[str, str]
+) -> None:
+    # Regression: the model's `onupdate` also fired for the view-count UPDATE,
+    # so merely reading a snippet changed its "last edited" time.
+    snippet = await create(db_client, ada)
+    url = f"/v1/snippets/{snippet['id']}"
+
+    first = (await db_client.get(url, headers=ada)).json()
+    second = (await db_client.get(url, headers=ada)).json()
+
+    assert second["views"] == first["views"] + 1
+    assert first["updated_at"] == snippet["updated_at"]
+    assert second["updated_at"] == snippet["updated_at"]

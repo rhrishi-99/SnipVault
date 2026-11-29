@@ -13,8 +13,7 @@ from structlog.testing import capture_logs
 from app.core.config import Settings
 from app.core.metrics import registry
 from app.db.models import RefreshToken, User
-from app.db.session import get_session
-from app.main import create_app
+from tests.integration.conftest import MakeApp
 
 EMAIL = "Ada@Example.com"
 PASSWORD = "correct horse battery staple"
@@ -135,13 +134,15 @@ async def test_login_is_rate_limited_per_client(db_client: httpx.AsyncClient) ->
 
 
 async def test_login_upgrades_hash_when_cost_parameters_change(
-    db_client: httpx.AsyncClient, db_session: AsyncSession, db_settings: Settings
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    db_settings: Settings,
+    make_db_app: MakeApp,
 ) -> None:
     await register(db_client)
     old_hash = await db_session.scalar(select(User.password_hash))
 
-    stronger = create_app(db_settings.model_copy(update={"argon2_time_cost": 2}))
-    stronger.dependency_overrides[get_session] = lambda: db_session
+    stronger = make_db_app(db_settings.model_copy(update={"argon2_time_cost": 2}))
     transport = httpx.ASGITransport(app=stronger)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         assert (await login(client)).status_code == 200

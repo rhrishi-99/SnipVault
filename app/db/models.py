@@ -128,10 +128,12 @@ class Snippet(Base):
     )
     views: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     created_at: Mapped[datetime] = _created_at()
+    # Deliberately no `onupdate`: SQLAlchemy applies it to *every* UPDATE of the
+    # table, including the view counter's `views = views + 1`, so reading a
+    # snippet would change its "last edited" time. update_snippet sets it explicitly.
+    # The snippet cache relies on this: updated_at is the content's version.
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.clock_timestamp(),
-        onupdate=func.clock_timestamp(),
+        DateTime(timezone=True), server_default=func.clock_timestamp()
     )
 
     owner: Mapped[User] = relationship(back_populates="snippets", lazy="raise")

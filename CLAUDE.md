@@ -217,6 +217,8 @@ The `uv run` commands above are the reference. `make` isn't installed on Windows
 
 - `.env` is gitignored. Commit `.env.example` with dummy values.
 - Never commit secrets. If one leaks, rotate immediately and rewrite history.
+- Redis holds only derived data (caches, counters). Every Redis call goes through `tolerate_redis_errors` (`app/core/redis.py`) so an outage degrades the app instead of failing requests; never make Redis the source of truth for anything.
+- Authenticated endpoints use `user_rate_limit` (per user); unauthenticated ones use `rate_limit` (per IP).
 - Rate limits are load-bearing, not decorative. Do not add unauthenticated endpoints without a rate limit. Only exception: `GET /v1/health`, which infrastructure probes (k8s, load balancers) poll every few seconds and must never be throttled.
 - SQL injection: SQLAlchemy parameterization protects us — never build queries by string concatenation.
 - CORS is off by default. Enable per-route only if needed.

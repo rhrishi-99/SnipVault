@@ -27,7 +27,9 @@ backend.
 - **Testing**: integration tests against a real Postgres (testcontainers), never a mock;
   query-plan tests that check the intended indexes are usable
 - **Code quality**: strict typing (mypy `--strict`, no `Any`), Ruff, high test coverage
-- **Coming next**: two-tier caching (LRU + Redis), autocomplete, Celery jobs, Docker, CI,
+- **Caching that can't serve stale data**: in-process LRU + Redis, validated against the row's
+  version on every read; the app keeps working when Redis is down (tested)
+- **Coming next**: Celery jobs, Docker, CI,
   Kubernetes, and Terraform
 
 ## Quickstart
@@ -72,6 +74,7 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 - [Authentication](docs/auth.md): tokens, rotation, reuse detection, password handling
 - [Snippets](docs/snippets.md): endpoints, visibility rules, pagination, view counting
 - [Data structures](docs/data-structures.md): trie, LRU cache, and how they're tested
+- [Caching and autocomplete](docs/caching.md): two-tier cache, version validation, Redis outages
 - [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)
