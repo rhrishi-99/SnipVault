@@ -19,7 +19,9 @@ properly.
 - Refresh tokens are **rotated**: each use returns a new pair and revokes the old one. Their
   IDs are stored, so logout and reuse detection work. Reusing a revoked refresh token revokes
   every refresh token for that user.
-- Passwords hashed with argon2id.
+- Passwords hashed with argon2id. Length 12–128 characters, no composition rules (NIST SP
+  800-63B).
+- Wrong password and unknown email are indistinguishable (same response, same timing).
 
 ### Snippets
 - Fields: title, description (optional), code, language, tags, visibility, view count,

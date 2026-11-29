@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Accounts and authentication: register, login, refresh with rotation and reuse detection,
+  logout, `GET /v1/users/me`. argon2id passwords (auto-upgraded on login), HS256 JWTs with a
+  checked token type, timing-equalized login failures, rate limits on every auth endpoint.
+- `snipvault_auth_events_total` metric.
 - Hand-written token bucket and keyed rate limiter (`app/ds/token_bucket.py`), with Hypothesis
   property tests and 100% coverage.
 - Rate-limiting dependency returning `429` with `Retry-After`; applied to `GET /metrics`.
