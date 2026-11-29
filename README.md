@@ -4,19 +4,21 @@ A self-hosted code snippet manager with a REST API, built as a production-shaped
 backend.
 
 > **Status:** in development. Done so far: app skeleton, health check, configuration,
-> structured logging, RFC 7807 errors, Prometheus metrics, and the PostgreSQL schema with
-> migrations. See the [milestone plan](project_description.md#milestones).
+> structured logging, RFC 7807 errors, Prometheus metrics, the PostgreSQL schema with
+> migrations, and rate limiting. See the [milestone plan](project_description.md#milestones).
 
 ## What this project demonstrates
 
 - **API design**: versioned REST API (`/v1`) on FastAPI, with consistent RFC 7807 errors
+- **Algorithms**: a hand-written token-bucket rate limiter, verified with property-based tests
+  (Hypothesis), which found and pinned down a floating-point edge case
 - **Data modelling**: PostgreSQL with constraints that enforce every business limit, indexes
   matched to each query, reversible Alembic migrations tested in CI
 - **Observability**: structured JSON logs with request IDs, Prometheus metrics by route
 - **Testing**: integration tests against a real Postgres (testcontainers), never a mock
 - **Code quality**: strict typing (mypy `--strict`, no `Any`), Ruff, high test coverage
 - **Coming next**: JWT auth with refresh-token rotation, Redis caching, Celery jobs,
-  hand-written data structures (trie, LRU, token bucket), Docker, CI, Kubernetes, and Terraform
+  a hand-written trie and LRU cache, Docker, CI, Kubernetes, and Terraform
 
 ## Quickstart
 
@@ -50,6 +52,7 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 
 - [Project description](project_description.md): features, data model, milestones
 - [Database](docs/database.md): tables, constraints, indexes, migrations
+- [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)
 - [API changelog](docs/api-changelog.md)

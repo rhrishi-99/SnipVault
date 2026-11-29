@@ -1,0 +1,69 @@
+"""Rate limiting as a FastAPI dependency.
+
+Usage on a route::
+
+    @router.post("/login", dependencies=[Depends(rate_limit("login", capacity=5, per_seconds=60))])
+
+allows bursts of 5 requests per client, refilling at 5 per minute. Clients are
+identified by IP address. Each limiter lives on ``app.state`` (one per app,
+created on first use), so separate app instances, such as one per test, never
+share state.
+
+Limits are per API process: with N replicas a client can make up to N times
+the limit. See "Architecture decisions" in ``project_description.md``.
+"""
+
+from __future__ import annotations
+
+import math
+import time
+from collections.abc import Awaitable, Callable
+
+from fastapi import Request
+
+from app.core.errors import RateLimitedError
+from app.core.metrics import RATE_LIMIT_REJECTIONS
+from app.ds.token_bucket import KeyedRateLimiter
+
+UNKNOWN_CLIENT = "unknown"
+
+
+def client_key(request: Request) -> str:
+    """Identify the caller for rate limiting.
+
+    Uses the client IP. Behind a reverse proxy, run uvicorn with
+    ``--proxy-headers --forwarded-allow-ips=<proxy ip>`` so this is the real
+    client rather than the proxy.
+    """
+    return request.client.host if request.client else UNKNOWN_CLIENT
+
+
+def rate_limit(
+    name: str, *, capacity: int, per_seconds: float
+) -> Callable[[Request], Awaitable[None]]:
+    """Build a dependency that allows ``capacity`` requests per ``per_seconds`` per client.
+
+    Args:
+        name: Identifies the limiter (and its metric label). Routes that share a
+            name share a budget.
+        capacity: Burst size, and requests allowed per window.
+        per_seconds: Window length in seconds; the bucket refills at
+            ``capacity / per_seconds`` tokens per second.
+
+    Returns:
+        An async dependency that raises ``RateLimitedError`` (429) when the
+        client is over its limit.
+    """
+    refill_rate = capacity / per_seconds
+
+    async def enforce(request: Request) -> None:
+        limiters: dict[str, KeyedRateLimiter] = request.app.state.rate_limiters
+        limiter = limiters.get(name)
+        if limiter is None:
+            limiter = limiters.setdefault(name, KeyedRateLimiter(capacity, refill_rate))
+        decision = limiter.try_acquire(client_key(request), time.monotonic())
+        if not decision.allowed:
+            RATE_LIMIT_REJECTIONS.labels(name).inc()
+            raise RateLimitedError(retry_after_seconds=max(1, math.ceil(decision.retry_after)))
+
+    return enforce

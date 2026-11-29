@@ -43,9 +43,10 @@ class AppError(Exception):
 
     status: HTTPStatus = HTTPStatus.BAD_REQUEST
 
-    def __init__(self, detail: str) -> None:
+    def __init__(self, detail: str, *, headers: Mapping[str, str] | None = None) -> None:
         super().__init__(detail)
         self.detail = detail
+        self.headers: Mapping[str, str] = headers or {}
 
 
 class NotFoundError(AppError):
@@ -62,6 +63,21 @@ class PermissionDeniedError(AppError):
 
 class AuthenticationError(AppError):
     status = HTTPStatus.UNAUTHORIZED
+
+    def __init__(self, detail: str) -> None:
+        # RFC 6750: a 401 for a bearer-token API must say which scheme to use.
+        super().__init__(detail, headers={"WWW-Authenticate": "Bearer"})
+
+
+class RateLimitedError(AppError):
+    status = HTTPStatus.TOO_MANY_REQUESTS
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(
+            f"Too many requests. Retry in {retry_after_seconds} seconds.",
+            headers={"Retry-After": str(retry_after_seconds)},
+        )
+        self.retry_after_seconds = retry_after_seconds
 
 
 def current_request_id() -> str | None:
@@ -108,7 +124,7 @@ def problem_response(
 async def _app_error(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, AppError):
         raise exc
-    return problem_response(exc.status, exc.detail)
+    return problem_response(exc.status, exc.detail, headers=exc.headers)
 
 
 async def _http_error(_: Request, exc: Exception) -> JSONResponse:

@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Hand-written token bucket and keyed rate limiter (`app/ds/token_bucket.py`), with Hypothesis
+  property tests and 100% coverage.
+- Rate-limiting dependency returning `429` with `Retry-After`; applied to `GET /metrics`.
 - PostgreSQL schema (users, snippets, tags, share links, refresh tokens) with async SQLAlchemy,
   CHECK constraints for every spec limit, and indexes for each planned query.
 - Alembic migrations (async), with tests that fail on model/migration drift and round-trip
