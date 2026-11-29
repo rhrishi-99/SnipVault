@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Snippets API: create, read (atomic view counting), partial update, delete, list your own
+  (filter by tag and language), and a public feed, with cursor pagination and shared tags.
+- Optional authentication for endpoints that also serve anonymous callers.
 - Accounts and authentication: register, login, refresh with rotation and reuse detection,
   logout, `GET /v1/users/me`. argon2id passwords (auto-upgraded on login), HS256 JWTs with a
   checked token type, timing-equalized login failures, rate limits on every auth endpoint.
@@ -32,6 +35,9 @@ All notable changes to this project are documented here. The format follows
 - Project description: spec, data model, and milestone plan.
 
 ### Changed
+- Row timestamps default to `clock_timestamp()` instead of `now()` (new migration), so rows
+  inserted in one transaction still get distinct, ordered `created_at` values.
+- The migration drift check also compares column defaults.
 - The server starts with `uvicorn app.main:create_app --factory`; there is no module-level
   app.
 - `SNIPVAULT_DATABASE_URL` is required.

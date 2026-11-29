@@ -5,7 +5,7 @@ backend.
 
 > **Status:** in development. Done so far: app skeleton, health check, configuration,
 > structured logging, RFC 7807 errors, Prometheus metrics, the PostgreSQL schema with
-> migrations, rate limiting, and authentication. See the
+> migrations, rate limiting, authentication, and the snippets API. See the
 > [milestone plan](project_description.md#milestones).
 
 ## What this project demonstrates
@@ -19,10 +19,14 @@ backend.
 - **Data modelling**: PostgreSQL with constraints that enforce every business limit, indexes
   matched to each query, reversible Alembic migrations tested in CI
 - **Observability**: structured JSON logs with request IDs, Prometheus metrics by route
-- **Testing**: integration tests against a real Postgres (testcontainers), never a mock
+- **Concurrency-safe data access**: atomic view counters (`views = views + 1`, verified with
+  25 simultaneous requests), race-free tag creation (`ON CONFLICT DO NOTHING`), keyset
+  pagination that stays fast and consistent at any depth
+- **Testing**: integration tests against a real Postgres (testcontainers), never a mock;
+  query-plan tests that check the intended indexes are usable
 - **Code quality**: strict typing (mypy `--strict`, no `Any`), Ruff, high test coverage
-- **Coming next**: snippets API, Redis caching, Celery jobs, a hand-written trie and LRU
-  cache, Docker, CI, Kubernetes, and Terraform
+- **Coming next**: Redis caching, Celery jobs, a hand-written trie and LRU cache, Docker, CI,
+  Kubernetes, and Terraform
 
 ## Quickstart
 
@@ -64,6 +68,7 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 - [Project description](project_description.md): features, data model, milestones
 - [Database](docs/database.md): tables, constraints, indexes, migrations
 - [Authentication](docs/auth.md): tokens, rotation, reuse detection, password handling
+- [Snippets](docs/snippets.md): endpoints, visibility rules, pagination, view counting
 - [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)
