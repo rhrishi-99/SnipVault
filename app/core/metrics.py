@@ -36,6 +36,14 @@ HTTP_REQUEST_DURATION = Histogram(
     registry=registry,
 )
 
+AUTH_EVENTS = Counter(
+    "snipvault_auth_events_total",
+    "Authentication events: registered, login_succeeded, login_failed, token_refreshed, "
+    "refresh_reuse_detected, logged_out.",
+    ["event"],
+    registry=registry,
+)
+
 RATE_LIMIT_REJECTIONS = Counter(
     "snipvault_ratelimit_rejections_total",
     "Requests rejected with 429, by limiter name.",
