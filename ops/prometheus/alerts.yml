@@ -1,0 +1,70 @@
+# Alert rules. Each one is something a person should act on; thresholds are
+# starting points to tune against real traffic. Validated in CI with promtool.
+
+groups:
+  - name: snipvault
+    rules:
+      - alert: SnipVaultApiDown
+        expr: up{job="snipvault-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "API instance {{ $labels.instance }} has been unreachable for 2 minutes"
+
+      - alert: SnipVaultWorkerDown
+        expr: up{job="snipvault-worker"} == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "No Celery worker metrics for 5 minutes: exports and purges aren't running"
+
+      - alert: SnipVaultHighErrorRate
+        expr: |
+          sum(rate(snipvault_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(snipvault_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "More than 5% of requests are failing with 5xx"
+
+      - alert: SnipVaultSlowRequests
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(snipvault_http_request_duration_seconds_bucket[5m]))) > 0.5
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "95th-percentile request latency above 500 ms for 10 minutes"
+
+      - alert: SnipVaultRefreshTokenReuse
+        expr: increase(snipvault_auth_events_total{event="refresh_reuse_detected"}[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "A revoked refresh token was replayed: likely token theft (sessions were revoked)"
+
+      - alert: SnipVaultLoginFailureSpike
+        expr: sum(rate(snipvault_auth_events_total{event="login_failed"}[5m])) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Sustained failed logins (more than 1/s): possible password guessing"
+
+      - alert: SnipVaultRedisErrors
+        expr: sum(rate(snipvault_redis_errors_total[5m])) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Redis calls failing: the app is degraded (no shared cache, no job queue)"
+
+      - alert: SnipVaultJobFailures
+        expr: sum by (task) (increase(snipvault_jobs_completed_total{outcome="failed"}[15m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Background job {{ $labels.task }} failed in the last 15 minutes"
+
+      - alert: SnipVaultDbPoolExhausted
+        expr: sum(snipvault_db_pool_connections{state="overflow"}) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "DB pool running on overflow connections for 10 minutes: raise pool size or find slow queries"

@@ -19,8 +19,10 @@ from sqlalchemy.pool import NullPool
 
 from app.core.celery import EXPORT_TASK, PURGE_REFRESH_TOKENS_TASK, PURGE_SHARE_LINKS_TASK
 from app.core.config import Settings
+from app.db.instrumentation import instrument_engine
 from app.services.exports import ExportDocument, build_export
 from app.services.maintenance import purge_refresh_tokens, purge_share_links
+from app.workers.observability import connect_task_signals
 
 log = structlog.get_logger(__name__)
 
@@ -34,12 +36,14 @@ def register_tasks(celery: Celery, settings: Settings) -> None:
     registers tasks in *every* app in the process, so a second app would
     silently keep the first one's tasks (and settings).
     """
+    connect_task_signals()
 
     def run[T](work: Callable[[AsyncSession], Awaitable[T]]) -> T:
         async def main() -> T:
             engine = create_async_engine(
                 settings.database_url.get_secret_value(), poolclass=NullPool
             )
+            instrument_engine(engine)
             try:
                 async with async_sessionmaker(engine, expire_on_commit=False)() as session:
                     return await work(session)

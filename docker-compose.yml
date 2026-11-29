@@ -29,5 +29,32 @@ services:
       timeout: 3s
       retries: 10
 
+  # Observability (opt-in): docker compose --profile observability up -d prometheus grafana
+  # Prometheus: http://localhost:9090   Grafana: http://localhost:3000 (dashboard "SnipVault")
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    profiles: [observability]
+    volumes:
+      - ./ops/prometheus:/etc/prometheus:ro
+    ports:
+      - "${SNIPVAULT_PROMETHEUS_HOST_PORT:-9090}:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # reach the API/worker on the host (Linux too)
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    profiles: [observability]
+    depends_on: [prometheus]
+    environment:
+      # Local development only: open read-only access, no login prompt.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/snipvault.json
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${SNIPVAULT_GRAFANA_HOST_PORT:-3000}:3000"
+
 volumes:
   db-data:

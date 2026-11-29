@@ -80,8 +80,8 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 # celery-types gives Celery's type parameter a default of CeleryTask[Any, Any], so
 # merely naming the Celery class counts as explicit Any. Celery's types are
-# confined to these two modules; everything else uses the typed JobQueue.
-module = ["app.core.celery", "app.workers.tasks"]
+# confined to these worker-side modules; the API uses the typed JobQueue.
+module = ["app.core.celery", "app.workers.tasks", "app.workers.observability", "app.workers.celery"]
 disallow_any_explicit = false
 
 [tool.pydantic-mypy]

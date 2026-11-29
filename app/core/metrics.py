@@ -14,6 +14,7 @@ from prometheus_client import (
     PROCESS_COLLECTOR,
     CollectorRegistry,
     Counter,
+    Gauge,
     Histogram,
 )
 
@@ -76,5 +77,48 @@ SEARCH_INDEX_REBUILD_DURATION = Histogram(
     "snipvault_search_index_rebuild_duration_seconds",
     "Time to rebuild the autocomplete index from Postgres.",
     buckets=(0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1.0, 5.0),
+    registry=registry,
+)
+
+# ---------------------------------------------------------------- database
+
+DB_QUERY_DURATION = Histogram(
+    "snipvault_db_query_duration_seconds",
+    "Time per SQL statement, by operation (select, insert, update, delete, other).",
+    ["operation"],
+    buckets=(0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1.0),
+    registry=registry,
+)
+
+DB_POOL_CONNECTIONS = Gauge(
+    "snipvault_db_pool_connections",
+    "API connection pool at scrape time: in_use (checked out), idle (checked in), "
+    "overflow (opened beyond pool_size).",
+    ["state"],
+    registry=registry,
+)
+
+# ---------------------------------------------------------------- background jobs
+
+JOBS_ENQUEUED = Counter(
+    "snipvault_jobs_enqueued_total",
+    "Jobs the API put on the queue, by task.",
+    ["task"],
+    registry=registry,
+)
+
+JOBS_COMPLETED = Counter(
+    "snipvault_jobs_completed_total",
+    "Jobs finished by a worker, by task and outcome (succeeded, failed, retried). "
+    "Exposed by the worker's own metrics endpoint.",
+    ["task", "outcome"],
+    registry=registry,
+)
+
+JOB_DURATION = Histogram(
+    "snipvault_job_duration_seconds",
+    "Time a worker spent running a job, by task. Exposed by the worker.",
+    ["task"],
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0),
     registry=registry,
 )

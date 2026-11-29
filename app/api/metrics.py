@@ -6,7 +6,7 @@ format fixed by Prometheus, not part of the versioned API.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.core.rate_limit import rate_limit
 from app.services.metrics import render_metrics
@@ -24,6 +24,6 @@ router = APIRouter(tags=["ops"])
     # stopping anyone from hammering an endpoint that serializes every metric.
     dependencies=[Depends(rate_limit("metrics", capacity=30, per_seconds=60))],
 )
-async def get_metrics() -> Response:
-    snapshot = await render_metrics()
+async def get_metrics(request: Request) -> Response:
+    snapshot = await render_metrics(request.app.state.engine)
     return Response(content=snapshot.body, media_type=snapshot.content_type)

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import Settings
+from app.db.instrumentation import instrument_engine
 
 
 def build_engine(settings: Settings) -> AsyncEngine:
@@ -29,13 +30,15 @@ def build_engine(settings: Settings) -> AsyncEngine:
     Returns:
         An engine with a connection pool that checks connections before use.
     """
-    return create_async_engine(
+    engine = create_async_engine(
         settings.database_url.get_secret_value(),
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_pre_ping=True,  # transparently replace connections the server has closed
         echo=settings.db_echo,
     )
+    instrument_engine(engine)
+    return engine
 
 
 def build_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

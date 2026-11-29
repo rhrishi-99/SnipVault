@@ -56,6 +56,8 @@ class Settings(BaseSettings):
 
     # Background jobs. Celery uses Redis (redis_url) as broker and result store.
     export_result_ttl_seconds: int = Field(default=3600, gt=0)
+    # Port for the worker's own /metrics (it can't share the API's). 0 disables it.
+    worker_metrics_port: int = Field(default=9101, ge=0, le=65535)
 
     # Required: signs every token. Generate with
     #   python -c "import secrets; print(secrets.token_urlsafe(48))"
