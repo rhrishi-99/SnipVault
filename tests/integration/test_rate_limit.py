@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI
 from app.core.errors import PROBLEM_JSON
 from app.core.metrics import registry
 from app.core.rate_limit import UNKNOWN_CLIENT, client_key, rate_limit
+from tests.integration.conftest import SignUp
 
 
 @pytest.fixture
@@ -69,3 +70,35 @@ def test_client_key_falls_back_when_client_unknown() -> None:
         client = None
 
     assert client_key(NoClient()) == UNKNOWN_CLIENT  # type: ignore[arg-type]  # duck-typed Request
+
+
+# ------------------------------------------------------------------ per-user limits
+
+
+async def test_authenticated_writes_are_limited_per_user_not_per_ip(
+    db_client: httpx.AsyncClient, sign_up: SignUp
+) -> None:
+    ada = await sign_up("ada@example.com")
+    bob = await sign_up("bob@example.com")  # same client IP as ada in this test
+    body = {"title": "t", "code": "x", "language": "python"}
+
+    # The bucket holds 60 and refills at 1/s, so how many extra requests slip
+    # through depends on test speed. What must hold either way: the first 60
+    # all succeed, and a 429 follows within a few more.
+    statuses: list[int] = []
+    while 429 not in statuses and len(statuses) < 90:
+        response = await db_client.post("/v1/snippets", json=body, headers=ada)
+        statuses.append(response.status_code)
+    bob_status = (await db_client.post("/v1/snippets", json=body, headers=bob)).status_code
+
+    assert statuses[:60] == [201] * 60
+    assert statuses[-1] == 429
+    assert bob_status == 201  # bob has his own budget despite sharing ada's IP
+
+
+async def test_user_limit_rejects_unauthenticated_requests_with_401(
+    db_client: httpx.AsyncClient,
+) -> None:
+    response = await db_client.get("/v1/users/me")
+
+    assert response.status_code == 401

@@ -15,6 +15,8 @@ from app.main import create_app
 # Never connected to: the engine is lazy, and tests that need a real database
 # use the `db_settings` fixture from tests/integration/conftest.py instead.
 UNUSED_DATABASE_URL = "postgresql+asyncpg://unused:unused@127.0.0.1:1/unused"
+# Nothing listens on port 1: connecting fails at once, like a Redis outage.
+UNREACHABLE_REDIS_URL = "redis://127.0.0.1:1/0"
 TEST_JWT_SECRET = "test-secret-" + "x" * 40
 
 
@@ -26,6 +28,8 @@ def make_settings(**overrides: object) -> Settings:
         "log_json": False,
         "database_url": SecretStr(UNUSED_DATABASE_URL),
         "jwt_secret": SecretStr(TEST_JWT_SECRET),
+        "redis_url": SecretStr(UNREACHABLE_REDIS_URL),
+        "search_check_interval_seconds": 0,  # see index changes immediately
         "argon2_time_cost": 1,
         "argon2_memory_kib": 8,
         "argon2_parallelism": 1,
