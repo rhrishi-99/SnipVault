@@ -5,6 +5,9 @@ Changes to the public HTTP API, newest first.
 ## Unreleased
 
 ### Added
+- **Rate limiting**: limited endpoints return `429` (problem body) with a `Retry-After` header
+  in whole seconds. Limits are per client IP. `GET /metrics` allows 30 requests per minute;
+  `GET /v1/health` is never limited.
 - **Error format**: every error response is an RFC 7807 problem
   (`Content-Type: application/problem+json`) with `type`, `title`, `status`, optional
   `detail`, and `request_id`. Validation failures (`422`) add an `errors` list of

@@ -7,6 +7,7 @@ Prometheus scrapes `GET /metrics`. All metrics live in the single registry in
 |---|---|---|---|
 | `snipvault_http_requests_total` | counter | `method`, `route`, `status` | HTTP requests handled |
 | `snipvault_http_request_duration_seconds` | histogram | `method`, `route` | Time to respond |
+| `snipvault_ratelimit_rejections_total` | counter | `limiter` | Requests rejected with 429 |
 
 **`route` is the route template** (`/v1/snippets/{id}`), never the raw URL, so the number of
 label values stays fixed no matter how many snippets exist. Requests that match no route share

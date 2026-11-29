@@ -111,10 +111,14 @@ Each milestone is one PR.
 | 1 | Health | App factory, `/v1` router, `GET /v1/health` |
 | 2 | Core | Settings (pydantic-settings), structlog + request-ID middleware, RFC 7807 errors, metrics registry + `/metrics` |
 | 3 | Database | docker-compose (Postgres, Redis), async SQLAlchemy, Alembic, all tables |
-| 4 | Auth | Register, login, refresh with rotation, logout, `GET /v1/users/me` |
+| 4a | Rate limiting | Token bucket (`app/ds`), per-client limiter dependency, limits on `/metrics` |
+| 4b | Auth | Register, login, refresh with rotation, logout, `GET /v1/users/me`; every unauthenticated endpoint rate-limited |
 | 5 | Snippets | CRUD, tags, public feed, filters, cursor pagination, view counts |
-| 6 | Data structures | Trie, LRU cache, token bucket, with Hypothesis property tests |
-| 7 | Caching + limits | Rate limiting, two-tier cache, autocomplete endpoint |
+| 6 | Data structures | Trie and LRU cache, with Hypothesis property tests |
+| 7 | Caching + limits | Per-user limits on authenticated endpoints, two-tier cache, autocomplete endpoint |
+
+Milestone 4 was split so that no unauthenticated endpoint ever exists on `main` without a
+rate limit: the token bucket moved forward from milestone 6.
 | 8 | Background jobs | Celery + Beat, share links, export jobs, purge tasks |
 | 9 | Observability | Request/cache/job metrics, Grafana dashboard, `docs/metrics.md` |
 | 10 | Shipping | Dockerfile, full-stack docker-compose, GitHub Actions CI, nginx config |
