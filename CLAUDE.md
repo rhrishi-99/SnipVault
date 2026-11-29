@@ -70,6 +70,8 @@ docs/
 - Everything in `api/` and `services/` is `async`. Blocking calls (CPU work, sync libs) go through `asyncio.to_thread` or into a Celery task.
 - Never mix sync and async SQLAlchemy sessions. All app code uses `AsyncSession`.
 - Do not call `.get()` or `.wait()` on a Celery `AsyncResult` from request handlers — enqueue and return a job ID.
+- The API enqueues by task name through `JobQueue` (`app/core/celery.py`) and never imports `app.workers`. Tasks are registered in `register_tasks()` (`app/workers/tasks.py`) with `shared=False`; the CLI entrypoint is `app/workers/celery.py`. Celery's types stay inside those two modules (see the mypy override in `pyproject.toml`).
+- Tasks run with `task_acks_late`, so a task may run twice after a worker crash: keep every task idempotent.
 - Celery tasks are sync functions. A task is a thin wrapper that calls `asyncio.run()` on an async service function, so business logic stays in `services/` and still uses `AsyncSession`. Workers create their async engine with `poolclass=NullPool`: pooled async connections are bound to the event loop that created them, and each `asyncio.run()` starts a new loop.
 
 ### Database
@@ -174,7 +176,7 @@ uv run alembic upgrade head          # apply migrations
 
 # Dev loop
 uv run uvicorn app.main:create_app --factory --reload --no-access-log   # no module-level app; middleware writes the access log
-uv run celery -A app.workers worker --loglevel=info
+uv run celery -A app.workers worker --loglevel=info --pool=solo   # --pool=solo needed on Windows
 uv run celery -A app.workers beat --loglevel=info
 
 # Quality gates (all must pass before PR)

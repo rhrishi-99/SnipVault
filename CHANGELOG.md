@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Background jobs with Celery (Redis broker): export jobs (`POST /v1/exports`, poll for the
+  result) and Beat-scheduled purges of expired share links and refresh tokens.
+- Share links: expiring, revocable links to a snippet (private ones included); only the
+  token's SHA-256 is stored.
 - Two-tier snippet cache (in-process LRU, then Redis) validated by `updated_at`, so it never
   serves stale content, even across processes; degrades to Postgres when Redis is down.
 - Autocomplete `GET /v1/search/suggest` over public titles and tags, served from in-memory

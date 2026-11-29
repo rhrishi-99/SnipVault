@@ -5,6 +5,14 @@ Changes to the public HTTP API, newest first.
 ## Unreleased
 
 ### Added
+- **Share links**: `POST /v1/snippets/{id}/share-links` `{ttl_hours}` (1–168) → `201` with the
+  token (shown once) and `url`; `GET` lists links (no tokens); `DELETE .../{link_id}` revokes.
+  `GET /v1/shared/{token}` reads the snippet without logging in (private ones too) and counts
+  a view; expired, revoked, and unknown tokens are `404`. Rate limit 60/minute per IP.
+- **Exports**: `POST /v1/exports` → `202 {job_id, status_url}` (and `Location`);
+  `GET /v1/exports/{job_id}` → `{status, result}` with `status` one of `pending`, `running`,
+  `succeeded`, `failed`. Results kept 1 hour; only the owner can read a job. `503` with
+  `Retry-After` if the queue is unavailable. Rate limit 5/hour per user.
 - `GET /v1/search/suggest?q=&limit=` → `{suggestions: [{text, kind}]}`: public titles and tags
   starting with `q` (case-insensitive), alphabetical. `limit` 1–20 (default 10). Rate limit
   120/minute per IP.
