@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api import health
+from app.api import auth, health, users
 
-FEATURE_ROUTERS: tuple[APIRouter, ...] = (health.router,)
+FEATURE_ROUTERS: tuple[APIRouter, ...] = (health.router, auth.router, users.router)
 
 api_router = APIRouter()
 for _router in FEATURE_ROUTERS:
