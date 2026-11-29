@@ -5,6 +5,12 @@ Changes to the public HTTP API, newest first.
 ## Unreleased
 
 ### Added
+- `GET /v1/search/suggest?q=&limit=` → `{suggestions: [{text, kind}]}`: public titles and tags
+  starting with `q` (case-insensitive), alphabetical. `limit` 1–20 (default 10). Rate limit
+  120/minute per IP.
+- Authenticated snippet endpoints and `GET /v1/users/me` are rate-limited **per user**: writes
+  60/minute, reads 300/minute.
+
 - **Snippets** (see [snippets.md](snippets.md)):
   - `POST /v1/snippets` → `201` snippet. Title trimmed, language and tags lowercased,
     duplicate tags dropped.
@@ -39,3 +45,6 @@ Changes to the public HTTP API, newest first.
 - `GET /metrics`: Prometheus metrics (operations endpoint, outside `/v1`, not in the OpenAPI
   schema).
 - `GET /v1/health`: liveness check. Returns `{"status": "ok"}` with `200`. No authentication.
+
+### Fixed
+- Viewing a snippet no longer changes its `updated_at`.

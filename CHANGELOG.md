@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Two-tier snippet cache (in-process LRU, then Redis) validated by `updated_at`, so it never
+  serves stale content, even across processes; degrades to Postgres when Redis is down.
+- Autocomplete `GET /v1/search/suggest` over public titles and tags, served from in-memory
+  tries kept fresh across processes via a Redis version counter.
+- Per-user rate limits on authenticated endpoints.
+- Cache, Redis-error, and search-index metrics.
 - Hand-written trie (`app/ds/trie.py`, a full `MutableMapping` with lazy sorted prefix
   queries) and LRU cache with TTL (`app/ds/lru.py`, O(1) operations), with stateful property
   tests against reference models and 100% coverage.
@@ -36,6 +42,10 @@ All notable changes to this project are documented here. The format follows
 - `GET /v1/health` liveness endpoint and the FastAPI application factory.
 - Project tooling: uv, Ruff, mypy (strict), pytest with coverage.
 - Project description: spec, data model, and milestone plan.
+
+### Fixed
+- Viewing a snippet changed its `updated_at`: the model's `onupdate` also fired for the view
+  counter's UPDATE.
 
 ### Changed
 - Row timestamps default to `clock_timestamp()` instead of `now()` (new migration), so rows

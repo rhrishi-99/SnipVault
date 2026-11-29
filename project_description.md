@@ -86,16 +86,20 @@ share a timestamp.
 
 ## Architecture decisions
 
-- **Caching (two tiers)**: reads of public snippets go through an in-process **LRU cache**
-  (small, short TTL) in front of **Redis** (shared across instances), in front of Postgres.
-  Writes invalidate both tiers. View counts always hit the database.
+- **Caching (two tiers)**: snippet reads go through an in-process **LRU cache** (small, short
+  TTL) in front of **Redis** (shared across instances), in front of Postgres. Entries are
+  validated against the row's `updated_at` (returned by the view-count UPDATE), so a stale
+  copy is never served, even across processes. Writes also invalidate both tiers. View counts
+  always hit the database. All snippets are cached, since visibility is checked in Postgres
+  before the cache is consulted. See `docs/caching.md`.
 - **Rate limiting**: **token bucket** per client (user ID when logged in, IP otherwise). The
   algorithm lives in `app/ds/`; buckets are kept per API process. Known trade-off: with N
   replicas, the effective limit is N× the configured one. A Redis-backed limiter is a possible
   follow-up. `GET /v1/health` is exempt.
-- **Autocomplete index**: each API process holds its own trie, built at startup. Writes to
-  public snippets bump a version number in Redis; a process rebuilds its trie when it sees the
-  version change.
+- **Autocomplete index**: each API process holds its own tries, built on first use. Writes to
+  public snippets bump a version number in Redis; a process rebuilds when it sees the version
+  change (checked at most every few seconds), or every 60 s if Redis is unreachable. Matches
+  the start of whole titles and tags.
 - **Background jobs** (Celery, Redis as broker): exports on demand; Celery Beat purges expired
   share links hourly and expired refresh tokens daily.
 - **Data structures** (`trie`, `lru`, `token_bucket`) are written by hand in pure Python, with
