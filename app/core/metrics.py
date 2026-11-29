@@ -35,3 +35,10 @@ HTTP_REQUEST_DURATION = Histogram(
     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0),
     registry=registry,
 )
+
+RATE_LIMIT_REJECTIONS = Counter(
+    "snipvault_ratelimit_rejections_total",
+    "Requests rejected with 429, by limiter name.",
+    ["limiter"],
+    registry=registry,
+)

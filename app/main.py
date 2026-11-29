@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = build_engine(settings)
     app.state.sessionmaker = build_sessionmaker(app.state.engine)
+    app.state.rate_limiters = {}  # name -> KeyedRateLimiter, filled by app.core.rate_limit
 
     register_exception_handlers(app)
     # Added last, so it wraps everything else: it must see every request and
