@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import TypedDict
 
 import structlog
-from sqlalchemy import Select, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -119,16 +119,42 @@ async def view_snippet(
     visible = Snippet.visibility == Visibility.PUBLIC
     if viewer_id is not None:
         visible = or_(visible, Snippet.owner_id == viewer_id)
+    view = await count_view(session, cache, snippet_id, visible)
+    if view is None:
+        raise NotFoundError(NOT_FOUND)
+    return view
+
+
+async def count_view(
+    session: AsyncSession,
+    cache: SnippetCache,
+    snippet_id: uuid.UUID,
+    allowed: ColumnElement[bool] | None = None,
+) -> SnippetView | None:
+    """Count one view of ``snippet_id`` and return it, if ``allowed`` holds.
+
+    One statement (``UPDATE ... SET views = views + 1 WHERE id = ? AND <allowed>
+    RETURNING views, updated_at``) checks access and counts the view
+    atomically. ``updated_at`` is the content version the cache must match; on
+    a miss, the content is loaded from Postgres and cached.
+
+    Args:
+        allowed: Extra access condition; None when access was already
+            established (e.g. by a valid share link).
+
+    Returns:
+        The view, or None if the snippet doesn't exist or ``allowed`` is false.
+    """
+    statement = update(Snippet).where(Snippet.id == snippet_id)
+    if allowed is not None:
+        statement = statement.where(allowed)
     counted = (
         await session.execute(
-            update(Snippet)
-            .where(Snippet.id == snippet_id, visible)
-            .values(views=Snippet.views + 1)
-            .returning(Snippet.views, Snippet.updated_at)
+            statement.values(views=Snippet.views + 1).returning(Snippet.views, Snippet.updated_at)
         )
     ).one_or_none()
     if counted is None:
-        raise NotFoundError(NOT_FOUND)
+        return None
     await session.commit()
     views, version = counted
 
@@ -199,7 +225,7 @@ async def update_snippet(
         NotFoundError: If the snippet isn't visible to the caller.
         PermissionDeniedError: If it's visible (public) but not theirs.
     """
-    snippet = await _owned(session, snippet_id, user_id)
+    snippet = await owned_snippet(session, snippet_id, user_id)
     was_public = snippet.visibility is Visibility.PUBLIC
     if "title" in changes:
         snippet.title = changes["title"]
@@ -232,7 +258,7 @@ async def delete_snippet(
         NotFoundError: If the snippet isn't visible to the caller.
         PermissionDeniedError: If it's visible (public) but not theirs.
     """
-    snippet = await _owned(session, snippet_id, user_id)
+    snippet = await owned_snippet(session, snippet_id, user_id)
     was_public = snippet.visibility is Visibility.PUBLIC
     await session.execute(delete(Snippet).where(Snippet.id == snippet_id))
     await session.commit()
@@ -242,7 +268,15 @@ async def delete_snippet(
     log.info("snippet_deleted", snippet_id=str(snippet_id))
 
 
-async def _owned(session: AsyncSession, snippet_id: uuid.UUID, user_id: uuid.UUID) -> Snippet:
+async def owned_snippet(
+    session: AsyncSession, snippet_id: uuid.UUID, user_id: uuid.UUID
+) -> Snippet:
+    """Load a snippet the caller may change: it must be theirs.
+
+    Raises:
+        NotFoundError: If it doesn't exist or is someone else's private snippet.
+        PermissionDeniedError: If it's someone else's public snippet.
+    """
     snippet = await session.scalar(_with_tags().where(Snippet.id == snippet_id))
     if snippet is None or (
         snippet.owner_id != user_id and snippet.visibility is not Visibility.PUBLIC

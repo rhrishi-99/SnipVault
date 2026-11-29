@@ -39,7 +39,7 @@ Cursor = Annotated[
 Limit = Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)]
 
 
-def _detail(content: SnippetContent, views: int) -> SnippetResponse:
+def snippet_response(content: SnippetContent, views: int) -> SnippetResponse:
     return SnippetResponse(
         id=content.id,
         owner_id=content.owner_id,
@@ -56,7 +56,7 @@ def _detail(content: SnippetContent, views: int) -> SnippetResponse:
 
 
 def _from_model(snippet: Snippet) -> SnippetResponse:
-    return _detail(SnippetContent.from_model(snippet), snippet.views)
+    return snippet_response(SnippetContent.from_model(snippet), snippet.views)
 
 
 def _page(page: Page[Snippet]) -> SnippetPage:
@@ -123,7 +123,7 @@ async def get_snippet(
 ) -> SnippetResponse:
     viewer_id = viewer.id if viewer is not None else None
     view = await snippet_service.view_snippet(session, cache, snippet_id, viewer_id)
-    return _detail(view.content, view.views)
+    return snippet_response(view.content, view.views)
 
 
 @router.patch(

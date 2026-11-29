@@ -15,6 +15,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.celery import JobQueue
 from app.core.errors import AuthenticationError
 from app.core.rate_limit import check_rate_limit
 from app.core.security import PasswordHasher, Tokens
@@ -42,6 +43,11 @@ def get_redis(request: Request) -> Redis:
     return redis
 
 
+def get_job_queue(request: Request) -> JobQueue:
+    queue: JobQueue = request.app.state.job_queue
+    return queue
+
+
 def get_snippet_cache(request: Request) -> SnippetCache:
     cache: SnippetCache = request.app.state.snippet_cache
     return cache
@@ -58,6 +64,7 @@ TokenIssuer = Annotated[Tokens, Depends(get_tokens)]
 RedisClient = Annotated[Redis, Depends(get_redis)]
 Cache = Annotated[SnippetCache, Depends(get_snippet_cache)]
 Search = Annotated[SearchIndex, Depends(get_search_index)]
+Jobs = Annotated[JobQueue, Depends(get_job_queue)]
 
 
 async def get_current_user(
