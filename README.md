@@ -14,8 +14,10 @@ backend.
 - **Security**: argon2id passwords, short-lived JWT access tokens, rotating refresh tokens
   with theft detection, logins that don't reveal which emails exist (same response, same
   timing), rate limits on every unauthenticated endpoint
-- **Algorithms**: a hand-written token-bucket rate limiter, verified with property-based tests
-  (Hypothesis), which found and pinned down a floating-point edge case
+- **Algorithms and data structures**: hand-written token bucket, trie, and LRU cache (O(1)
+  doubly-linked list + hash map, with TTL), each with documented complexity and 100% coverage.
+  Verified by stateful property tests against reference models (Hypothesis), which found a
+  floating-point edge case; the tests are themselves checked by injecting bugs
 - **Data modelling**: PostgreSQL with constraints that enforce every business limit, indexes
   matched to each query, reversible Alembic migrations tested in CI
 - **Observability**: structured JSON logs with request IDs, Prometheus metrics by route
@@ -25,7 +27,7 @@ backend.
 - **Testing**: integration tests against a real Postgres (testcontainers), never a mock;
   query-plan tests that check the intended indexes are usable
 - **Code quality**: strict typing (mypy `--strict`, no `Any`), Ruff, high test coverage
-- **Coming next**: Redis caching, Celery jobs, a hand-written trie and LRU cache, Docker, CI,
+- **Coming next**: two-tier caching (LRU + Redis), autocomplete, Celery jobs, Docker, CI,
   Kubernetes, and Terraform
 
 ## Quickstart
@@ -69,6 +71,7 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 - [Database](docs/database.md): tables, constraints, indexes, migrations
 - [Authentication](docs/auth.md): tokens, rotation, reuse detection, password handling
 - [Snippets](docs/snippets.md): endpoints, visibility rules, pagination, view counting
+- [Data structures](docs/data-structures.md): trie, LRU cache, and how they're tested
 - [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)
