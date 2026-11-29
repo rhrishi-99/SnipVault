@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Observability: SQL timing and connection-pool metrics; job metrics served by the worker on
+  its own port; request IDs carried into background jobs' logs; a Grafana dashboard generated
+  from code; Prometheus alert rules; Prometheus and Grafana in docker-compose (opt-in profile).
 - Background jobs with Celery (Redis broker): export jobs (`POST /v1/exports`, poll for the
   result) and Beat-scheduled purges of expired share links and refresh tokens.
 - Share links: expiring, revocable links to a snippet (private ones included); only the

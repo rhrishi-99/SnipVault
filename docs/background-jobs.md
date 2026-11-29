@@ -5,7 +5,7 @@
 | Process | Command | Does |
 |---|---|---|
 | API | `uv run uvicorn app.main:create_app --factory` | Serves HTTP; **enqueues** jobs |
-| Worker | `uv run celery -A app.workers worker --loglevel=info` (`--pool=solo` on Windows) | **Runs** jobs |
+| Worker | `uv run celery -A app.workers worker --pool=threads --loglevel=info` | **Runs** jobs (threads pool: one process, one metrics endpoint; see observability.md) |
 | Beat | `uv run celery -A app.workers beat --loglevel=info` | **Schedules** recurring jobs |
 
 Redis is the broker (job queue) and the result store. Run exactly one Beat process; any

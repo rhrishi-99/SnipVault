@@ -20,7 +20,9 @@ backend.
   floating-point edge case; the tests are themselves checked by injecting bugs
 - **Data modelling**: PostgreSQL with constraints that enforce every business limit, indexes
   matched to each query, reversible Alembic migrations tested in CI
-- **Observability**: structured JSON logs with request IDs, Prometheus metrics by route
+- **Observability**: structured JSON logs with request IDs that follow a request into its
+  background jobs, Prometheus metrics (HTTP, cache, auth, SQL, pool, jobs), a Grafana dashboard
+  generated from code, and alert rules; tests keep dashboard and alerts in sync with the code
 - **Concurrency-safe data access**: atomic view counters (`views = views + 1`, verified with
   25 simultaneous requests), race-free tag creation (`ON CONFLICT DO NOTHING`), keyset
   pagination that stays fast and consistent at any depth
@@ -44,7 +46,8 @@ cp .env.example .env                             # local settings
 docker compose up -d db redis                    # Postgres (host port 5433) and Redis
 uv run alembic upgrade head                      # create the schema
 uv run uvicorn app.main:create_app --factory --reload --no-access-log
-uv run celery -A app.workers worker --loglevel=info --pool=solo   # second terminal; runs exports
+uv run celery -A app.workers worker --loglevel=info --pool=threads   # second terminal; runs exports
+docker compose --profile observability up -d prometheus grafana     # optional: dashboard on :3000
 ```
 
 Then open http://localhost:8000/docs for the interactive API docs, or:
@@ -79,6 +82,7 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 - [Data structures](docs/data-structures.md): trie, LRU cache, and how they're tested
 - [Caching and autocomplete](docs/caching.md): two-tier cache, version validation, Redis outages
 - [Background jobs](docs/background-jobs.md): Celery, exports, share links, scheduled purges
+- [Observability](docs/observability.md): dashboard, alerts, following a request into its jobs
 - [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)
