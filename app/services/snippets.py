@@ -23,7 +23,9 @@ from sqlalchemy.orm import selectinload
 from app.core.domain import Visibility
 from app.core.errors import NotFoundError, PermissionDeniedError
 from app.db.models import Snippet, Tag, snippet_tags
+from app.services.cache import SnippetCache, SnippetContent
 from app.services.pagination import Page, build_page, newest_first_page
+from app.services.search import bump_search_version
 
 log = structlog.get_logger(__name__)
 
@@ -57,7 +59,17 @@ def _with_tags() -> Select[Snippet]:
     return select(Snippet).options(selectinload(Snippet.tags))
 
 
-async def create_snippet(session: AsyncSession, owner_id: uuid.UUID, new: NewSnippet) -> Snippet:
+@dataclass(frozen=True, slots=True)
+class SnippetView:
+    """A snippet as shown to one viewer: its content plus the current view count."""
+
+    content: SnippetContent
+    views: int
+
+
+async def create_snippet(
+    session: AsyncSession, cache: SnippetCache, owner_id: uuid.UUID, new: NewSnippet
+) -> Snippet:
     """Store a new snippet owned by ``owner_id``.
 
     Returns:
@@ -75,21 +87,29 @@ async def create_snippet(session: AsyncSession, owner_id: uuid.UUID, new: NewSni
     session.add(snippet)
     await session.commit()
     log.info("snippet_created", snippet_id=str(snippet.id))
+    if new.visibility is Visibility.PUBLIC:
+        await bump_search_version(cache.redis)
     return await _reload(session, snippet.id)
 
 
 async def view_snippet(
-    session: AsyncSession, snippet_id: uuid.UUID, viewer_id: uuid.UUID | None
-) -> Snippet:
+    session: AsyncSession,
+    cache: SnippetCache,
+    snippet_id: uuid.UUID,
+    viewer_id: uuid.UUID | None,
+) -> SnippetView:
     """Fetch a snippet for display and count the view.
 
     The permission check and the increment are one statement
     (``UPDATE ... SET views = views + 1 WHERE id = ? AND <visible> RETURNING``),
     so concurrent views are never lost and nothing is counted for a caller who
-    can't see the snippet.
+    can't see the snippet. The statement also returns ``updated_at``, which is
+    the version the cache must match; on a cache miss, the content is loaded
+    from Postgres and cached.
 
     Args:
         session: Database session; committed.
+        cache: Snippet content cache.
         snippet_id: Snippet to view.
         viewer_id: The caller, or None if anonymous.
 
@@ -99,16 +119,24 @@ async def view_snippet(
     visible = Snippet.visibility == Visibility.PUBLIC
     if viewer_id is not None:
         visible = or_(visible, Snippet.owner_id == viewer_id)
-    found = await session.scalar(
-        update(Snippet)
-        .where(Snippet.id == snippet_id, visible)
-        .values(views=Snippet.views + 1)
-        .returning(Snippet.id)
-    )
-    if found is None:
+    counted = (
+        await session.execute(
+            update(Snippet)
+            .where(Snippet.id == snippet_id, visible)
+            .values(views=Snippet.views + 1)
+            .returning(Snippet.views, Snippet.updated_at)
+        )
+    ).one_or_none()
+    if counted is None:
         raise NotFoundError(NOT_FOUND)
     await session.commit()
-    return await _reload(session, snippet_id)
+    views, version = counted
+
+    content = await cache.get(snippet_id, version)
+    if content is None:
+        content = SnippetContent.from_model(await _reload(session, snippet_id))
+        await cache.put(content)
+    return SnippetView(content=content, views=views)
 
 
 async def list_own_snippets(
@@ -159,7 +187,11 @@ async def list_public_snippets(
 
 
 async def update_snippet(
-    session: AsyncSession, snippet_id: uuid.UUID, user_id: uuid.UUID, changes: SnippetChanges
+    session: AsyncSession,
+    cache: SnippetCache,
+    snippet_id: uuid.UUID,
+    user_id: uuid.UUID,
+    changes: SnippetChanges,
 ) -> Snippet:
     """Apply ``changes`` to a snippet the caller owns. ``tags``, if given, replaces the set.
 
@@ -168,6 +200,7 @@ async def update_snippet(
         PermissionDeniedError: If it's visible (public) but not theirs.
     """
     snippet = await _owned(session, snippet_id, user_id)
+    was_public = snippet.visibility is Visibility.PUBLIC
     if "title" in changes:
         snippet.title = changes["title"]
     if "description" in changes:
@@ -180,22 +213,32 @@ async def update_snippet(
         snippet.visibility = changes["visibility"]
     if "tags" in changes:
         snippet.tags = await _resolve_tags(session, changes["tags"])
-    # Bump updated_at even when only tags changed (onupdate only fires for this table's columns).
+    # The only place updated_at changes, so it's a reliable content version
+    # (the snippet cache depends on that). Set even when only tags changed.
     snippet.updated_at = func.clock_timestamp()  # SQL expression, evaluated on flush
     await session.commit()
+    await cache.invalidate(snippet_id)
+    if was_public or snippet.visibility is Visibility.PUBLIC:
+        await bump_search_version(cache.redis)
     return await _reload(session, snippet_id)
 
 
-async def delete_snippet(session: AsyncSession, snippet_id: uuid.UUID, user_id: uuid.UUID) -> None:
+async def delete_snippet(
+    session: AsyncSession, cache: SnippetCache, snippet_id: uuid.UUID, user_id: uuid.UUID
+) -> None:
     """Delete a snippet the caller owns, with its tag links and share links (ON DELETE CASCADE).
 
     Raises:
         NotFoundError: If the snippet isn't visible to the caller.
         PermissionDeniedError: If it's visible (public) but not theirs.
     """
-    await _owned(session, snippet_id, user_id)
+    snippet = await _owned(session, snippet_id, user_id)
+    was_public = snippet.visibility is Visibility.PUBLIC
     await session.execute(delete(Snippet).where(Snippet.id == snippet_id))
     await session.commit()
+    await cache.invalidate(snippet_id)
+    if was_public:
+        await bump_search_version(cache.redis)
     log.info("snippet_deleted", snippet_id=str(snippet_id))
 
 

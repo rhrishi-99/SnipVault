@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from fastapi import FastAPI
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.api import metrics
@@ -20,16 +21,22 @@ from app.core.config import Settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.redis import build_redis
 from app.core.security import PasswordHasher, Tokens
 from app.db.session import build_engine, build_sessionmaker
+from app.ds.lru import LRUCache
+from app.services.cache import SnippetCache
+from app.services.search import SearchIndex
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Runs around the server's lifetime: close the DB connection pool on shutdown."""
+    """Runs around the server's lifetime: close connection pools on shutdown."""
     yield
     engine: AsyncEngine = app.state.engine
     await engine.dispose()
+    redis: Redis = app.state.redis
+    await redis.aclose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -60,6 +67,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         issuer=settings.jwt_issuer,
         access_ttl=timedelta(seconds=settings.access_token_ttl_seconds),
         refresh_ttl=timedelta(seconds=settings.refresh_token_ttl_seconds),
+    )
+    app.state.redis = build_redis(settings)
+    app.state.snippet_cache = SnippetCache(
+        app.state.redis,
+        LRUCache(settings.cache_l1_capacity, ttl=settings.cache_l1_ttl_seconds),
+        l2_ttl_seconds=settings.cache_l2_ttl_seconds,
+    )
+    app.state.search_index = SearchIndex(
+        check_interval=settings.search_check_interval_seconds,
+        fallback_interval=settings.search_fallback_rebuild_seconds,
     )
 
     register_exception_handlers(app)
