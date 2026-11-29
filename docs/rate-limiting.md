@@ -45,6 +45,8 @@ instance (including each test's) has its own.
 | `logout` | 30 / minute | `POST /v1/auth/logout` |
 | `public_read` | 120 / minute | `GET /v1/snippets/{id}`, `GET /v1/public/snippets` |
 | `search` | 120 / minute | `GET /v1/search/suggest` |
+| `shared_read` | 60 / minute | `GET /v1/shared/{token}` |
+| `exports` (per **user**) | 5 / hour | `POST /v1/exports` |
 | `user_writes` (per **user**) | 60 / minute | create, update, delete snippet |
 | `user_reads` (per **user**) | 300 / minute | list your snippets, `GET /v1/users/me` |
 | `metrics` | 30 / minute | `GET /metrics` |

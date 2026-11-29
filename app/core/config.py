@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     search_check_interval_seconds: float = Field(default=5, ge=0)
     search_fallback_rebuild_seconds: float = Field(default=60, gt=0)
 
+    # Background jobs. Celery uses Redis (redis_url) as broker and result store.
+    export_result_ttl_seconds: int = Field(default=3600, gt=0)
+
     # Required: signs every token. Generate with
     #   python -c "import secrets; print(secrets.token_urlsafe(48))"
     jwt_secret: SecretStr

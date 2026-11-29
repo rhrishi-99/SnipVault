@@ -29,7 +29,9 @@ backend.
 - **Code quality**: strict typing (mypy `--strict`, no `Any`), Ruff, high test coverage
 - **Caching that can't serve stale data**: in-process LRU + Redis, validated against the row's
   version on every read; the app keeps working when Redis is down (tested)
-- **Coming next**: Celery jobs, Docker, CI,
+- **Background jobs**: Celery exports (enqueue, return a job ID, poll), Beat-scheduled
+  clean-up, idempotent tasks with late acks; tested end to end with a real worker
+- **Coming next**: Docker, CI,
   Kubernetes, and Terraform
 
 ## Quickstart
@@ -42,6 +44,7 @@ cp .env.example .env                             # local settings
 docker compose up -d db redis                    # Postgres (host port 5433) and Redis
 uv run alembic upgrade head                      # create the schema
 uv run uvicorn app.main:create_app --factory --reload --no-access-log
+uv run celery -A app.workers worker --loglevel=info --pool=solo   # second terminal; runs exports
 ```
 
 Then open http://localhost:8000/docs for the interactive API docs, or:
@@ -75,6 +78,7 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 - [Snippets](docs/snippets.md): endpoints, visibility rules, pagination, view counting
 - [Data structures](docs/data-structures.md): trie, LRU cache, and how they're tested
 - [Caching and autocomplete](docs/caching.md): two-tier cache, version validation, Redis outages
+- [Background jobs](docs/background-jobs.md): Celery, exports, share links, scheduled purges
 - [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)

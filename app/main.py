@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.api import metrics
 from app.api.router import api_router
+from app.core.celery import JobQueue, create_celery
 from app.core.config import Settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
@@ -74,6 +75,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         LRUCache(settings.cache_l1_capacity, ttl=settings.cache_l1_ttl_seconds),
         l2_ttl_seconds=settings.cache_l2_ttl_seconds,
     )
+    # For enqueueing and reading job state only; tasks run in Celery workers.
+    app.state.job_queue = JobQueue(create_celery(settings))
     app.state.search_index = SearchIndex(
         check_interval=settings.search_check_interval_seconds,
         fallback_interval=settings.search_fallback_rebuild_seconds,
