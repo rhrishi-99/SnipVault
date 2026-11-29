@@ -43,6 +43,7 @@ instance (including each test's) has its own.
 | `register` | 10 / hour | `POST /v1/auth/register` |
 | `refresh` | 30 / minute | `POST /v1/auth/refresh` |
 | `logout` | 30 / minute | `POST /v1/auth/logout` |
+| `public_read` | 120 / minute | `GET /v1/snippets/{id}`, `GET /v1/public/snippets` |
 | `metrics` | 30 / minute | `GET /metrics` |
 
 ## Known trade-offs

@@ -20,7 +20,11 @@ links (`ON DELETE CASCADE`).
 **Limits are enforced twice**: Pydantic validates requests at the API edge (clear 422
 errors), and CHECK constraints guarantee no code path can store invalid data. Constraint
 names follow a fixed convention (`ck_snippets_title_not_empty`, `uq_users_email`, ...), so
-later migrations can alter or drop them reliably.
+later migrations can alter or drop them reliably. The limits themselves live in
+`app/core/domain.py`, shared by the Pydantic schemas and the models.
+
+**Timestamps** default to `clock_timestamp()` (the time of the insert), not `now()` (the
+start of the transaction), so rows inserted in one transaction still sort correctly.
 
 ## Indexes and the queries they serve
 

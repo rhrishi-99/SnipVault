@@ -160,7 +160,7 @@ async def test_deleting_user_deletes_their_snippets_and_tag_links(
     assert await db_session.scalar(select(func.count()).select_from(Snippet)) == 0
     assert await db_session.scalar(select(func.count()).select_from(snippet_tags)) == 0
     # Tags are shared between snippets, so the tag itself survives.
-    assert await db_session.scalar(select(Tag.name)) == "algorithms"
+    assert await db_session.scalar(select(Tag.id).where(Tag.name == "algorithms")) is not None
 
 
 # ------------------------------------------------------------------ app wiring

@@ -90,7 +90,7 @@ docs/
 - JWT with short-lived access token (15 min) + refresh token (7 days).
 - Passwords hashed with `argon2-cffi`. Never bcrypt, never plain SHA.
 - Secrets loaded from env via `pydantic-settings`. Never hardcoded, never logged.
-- The `get_current_user` dependency is the only path to reading the authed user. Do not decode JWTs elsewhere.
+- The `get_current_user` dependency is the only path to reading the authed user. Do not decode JWTs elsewhere. For endpoints that also serve anonymous callers, use `OptionalUser` (`get_optional_user`), which delegates to `get_current_user` whenever a token is sent.
 
 ### Data structures (`app/ds/`)
 - Pure Python, no external deps beyond stdlib.

@@ -5,6 +5,18 @@ Changes to the public HTTP API, newest first.
 ## Unreleased
 
 ### Added
+- **Snippets** (see [snippets.md](snippets.md)):
+  - `POST /v1/snippets` → `201` snippet. Title trimmed, language and tags lowercased,
+    duplicate tags dropped.
+  - `GET /v1/snippets` → your snippets, newest first, filterable by `tag` and `language`.
+  - `GET /v1/snippets/{id}` → snippet with code; counts a view. Auth optional: anyone can read
+    public snippets; private ones are `404` for everyone but the owner.
+  - `PATCH /v1/snippets/{id}` → partial update (`tags` replaces the set; `description: null`
+    clears it). `403` on someone else's public snippet.
+  - `DELETE /v1/snippets/{id}` → `204`.
+  - `GET /v1/public/snippets` → public feed, newest first.
+  - Lists return `{items, next_cursor}`; items omit `code`. `limit` 1–100 (default 20); a bad
+    `cursor` is `400`.
 - `POST /v1/auth/register` `{email, password}` → `201` user. Password 12–128 characters;
   email stored lowercase; `409` if taken. Rate limit 10/hour.
 - `POST /v1/auth/login` `{email, password}` → `200`
