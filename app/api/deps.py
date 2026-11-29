@@ -61,4 +61,20 @@ async def get_current_user(
     return user
 
 
+async def get_optional_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    session: Session,
+    tokens: TokenIssuer,
+) -> User | None:
+    """Like ``get_current_user``, but anonymous callers get None instead of a 401.
+
+    A token that *is* sent must still be valid: a bad token is a 401, never a
+    silent downgrade to anonymous.
+    """
+    if credentials is None:
+        return None
+    return await get_current_user(credentials, session, tokens)
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
