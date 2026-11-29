@@ -8,7 +8,7 @@ start the container.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
 
 import httpx
@@ -101,3 +101,21 @@ async def db_client(db_app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=db_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
+
+
+TEST_PASSWORD = "correct horse battery staple"
+SignUp = Callable[[str], Awaitable[dict[str, str]]]
+
+
+@pytest.fixture
+def sign_up(db_client: httpx.AsyncClient) -> SignUp:
+    """Register and log in a user; returns their ``Authorization`` header."""
+
+    async def sign_up(email: str) -> dict[str, str]:
+        credentials = {"email": email, "password": TEST_PASSWORD}
+        assert (await db_client.post("/v1/auth/register", json=credentials)).status_code == 201
+        response = await db_client.post("/v1/auth/login", json=credentials)
+        assert response.status_code == 200
+        return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+    return sign_up
