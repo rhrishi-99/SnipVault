@@ -75,6 +75,15 @@ class AuthenticationError(AppError):
         super().__init__(detail, headers={"WWW-Authenticate": "Bearer"})
 
 
+class ServiceUnavailableError(AppError):
+    """A dependency the request needs (e.g. the job queue) is unreachable."""
+
+    status = HTTPStatus.SERVICE_UNAVAILABLE
+
+    def __init__(self, detail: str, retry_after_seconds: int = 30) -> None:
+        super().__init__(detail, headers={"Retry-After": str(retry_after_seconds)})
+
+
 class RateLimitedError(AppError):
     status = HTTPStatus.TOO_MANY_REQUESTS
 
