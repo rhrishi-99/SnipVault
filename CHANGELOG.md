@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Hand-written trie (`app/ds/trie.py`, a full `MutableMapping` with lazy sorted prefix
+  queries) and LRU cache with TTL (`app/ds/lru.py`, O(1) operations), with stateful property
+  tests against reference models and 100% coverage.
 - Snippets API: create, read (atomic view counting), partial update, delete, list your own
   (filter by tag and language), and a public feed, with cursor pagination and shared tags.
 - Optional authentication for endpoints that also serve anonymous callers.

@@ -100,7 +100,8 @@ docs/
 
 ### Testing
 - Coverage gate: **85% overall, 100% on `app/ds/`**. Do not lower these to make a PR pass.
-- Unit tests are fast (< 100ms each) and hit no I/O.
+- Unit tests are fast (< 100ms each) and hit no I/O. Exception: Hypothesis property and stateful tests in `tests/unit/ds/`, which run hundreds of generated cases; keep each under ~3 s by tuning `max_examples`, never by dropping cases that probe edge conditions.
+- The stateful tests in `tests/unit/ds/` compare each structure against a simple reference model. When changing a data structure, check that an injected bug still makes them fail (see `docs/data-structures.md`).
 - Integration tests use testcontainers or `docker-compose.test.yml`. Never mock the DB in integration tests.
 - Every bug fix starts with a failing test that reproduces the bug.
 - Don't test framework internals. Don't test Pydantic validation of trivial fields.
