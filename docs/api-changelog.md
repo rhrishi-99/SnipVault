@@ -5,6 +5,16 @@ Changes to the public HTTP API, newest first.
 ## Unreleased
 
 ### Added
+- `POST /v1/auth/register` `{email, password}` → `201` user. Password 12–128 characters;
+  email stored lowercase; `409` if taken. Rate limit 10/hour.
+- `POST /v1/auth/login` `{email, password}` → `200`
+  `{access_token, refresh_token, token_type: "bearer", expires_in}`; `401` for wrong
+  credentials (same response for unknown email). Rate limit 5/minute.
+- `POST /v1/auth/refresh` `{refresh_token}` → `200` new pair; the old refresh token is revoked.
+  Reusing a revoked refresh token returns `401` and revokes all of the user's refresh tokens.
+- `POST /v1/auth/logout` `{refresh_token}` → `204`; idempotent.
+- `GET /v1/users/me` (bearer access token) → `200` `{id, email, created_at}`.
+- `401` responses carry `WWW-Authenticate: Bearer`.
 - **Rate limiting**: limited endpoints return `429` (problem body) with a `Retry-After` header
   in whole seconds. Limits are per client IP. `GET /metrics` allows 30 requests per minute;
   `GET /v1/health` is never limited.

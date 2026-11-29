@@ -15,18 +15,28 @@ from app.main import create_app
 # Never connected to: the engine is lazy, and tests that need a real database
 # use the `db_settings` fixture from tests/integration/conftest.py instead.
 UNUSED_DATABASE_URL = "postgresql+asyncpg://unused:unused@127.0.0.1:1/unused"
+TEST_JWT_SECRET = "test-secret-" + "x" * 40
+
+
+def make_settings(**overrides: object) -> Settings:
+    """Test settings: never read `.env`, and use the cheapest argon2 parameters."""
+    values: dict[str, object] = {
+        "environment": "test",
+        "log_level": "debug",
+        "log_json": False,
+        "database_url": SecretStr(UNUSED_DATABASE_URL),
+        "jwt_secret": SecretStr(TEST_JWT_SECRET),
+        "argon2_time_cost": 1,
+        "argon2_memory_kib": 8,
+        "argon2_parallelism": 1,
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)  # type: ignore[arg-type]  # values are validated by Settings itself
 
 
 @pytest.fixture
 def settings() -> Settings:
-    """Test settings that ignore any developer `.env` file."""
-    return Settings(
-        _env_file=None,
-        environment="test",
-        log_level="debug",
-        log_json=False,
-        database_url=SecretStr(UNUSED_DATABASE_URL),
-    )
+    return make_settings()
 
 
 @pytest.fixture

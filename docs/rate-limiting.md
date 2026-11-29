@@ -39,6 +39,10 @@ instance (including each test's) has its own.
 
 | Limiter | Limit | Applies to |
 |---|---|---|
+| `login` | 5 / minute | `POST /v1/auth/login` (the password-guessing target) |
+| `register` | 10 / hour | `POST /v1/auth/register` |
+| `refresh` | 30 / minute | `POST /v1/auth/refresh` |
+| `logout` | 30 / minute | `POST /v1/auth/logout` |
 | `metrics` | 30 / minute | `GET /metrics` |
 
 ## Known trade-offs
@@ -46,6 +50,8 @@ instance (including each test's) has its own.
 - **Per process.** Buckets live in each API process's memory. With N replicas, a client can
   make up to N times the limit. A Redis-backed limiter would fix this at the cost of a network
   round trip per request.
-- **Clients are identified by IP.** Behind nginx, uvicorn must run with `--proxy-headers` and
-  `--forwarded-allow-ips` set to the proxy's address; otherwise every request appears to come
-  from the proxy and all clients share one bucket.
+- **Clients are identified by IP.** uvicorn substitutes the `X-Forwarded-For` address only
+  for connections from `--forwarded-allow-ips` (default `127.0.0.1`). Behind nginx, set it to
+  nginx's address: otherwise every request appears to come from the proxy and all clients
+  share one bucket. Never set it to `*` on a server reachable directly, or clients could
+  choose their own key by sending the header.

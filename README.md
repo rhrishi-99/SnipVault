@@ -5,11 +5,15 @@ backend.
 
 > **Status:** in development. Done so far: app skeleton, health check, configuration,
 > structured logging, RFC 7807 errors, Prometheus metrics, the PostgreSQL schema with
-> migrations, and rate limiting. See the [milestone plan](project_description.md#milestones).
+> migrations, rate limiting, and authentication. See the
+> [milestone plan](project_description.md#milestones).
 
 ## What this project demonstrates
 
 - **API design**: versioned REST API (`/v1`) on FastAPI, with consistent RFC 7807 errors
+- **Security**: argon2id passwords, short-lived JWT access tokens, rotating refresh tokens
+  with theft detection, logins that don't reveal which emails exist (same response, same
+  timing), rate limits on every unauthenticated endpoint
 - **Algorithms**: a hand-written token-bucket rate limiter, verified with property-based tests
   (Hypothesis), which found and pinned down a floating-point edge case
 - **Data modelling**: PostgreSQL with constraints that enforce every business limit, indexes
@@ -17,8 +21,8 @@ backend.
 - **Observability**: structured JSON logs with request IDs, Prometheus metrics by route
 - **Testing**: integration tests against a real Postgres (testcontainers), never a mock
 - **Code quality**: strict typing (mypy `--strict`, no `Any`), Ruff, high test coverage
-- **Coming next**: JWT auth with refresh-token rotation, Redis caching, Celery jobs,
-  a hand-written trie and LRU cache, Docker, CI, Kubernetes, and Terraform
+- **Coming next**: snippets API, Redis caching, Celery jobs, a hand-written trie and LRU
+  cache, Docker, CI, Kubernetes, and Terraform
 
 ## Quickstart
 
@@ -37,6 +41,13 @@ Then open http://localhost:8000/docs for the interactive API docs, or:
 ```bash
 curl http://localhost:8000/v1/health             # {"status":"ok"}
 curl http://localhost:8000/metrics               # Prometheus metrics
+
+# create an account, log in, call an authenticated endpoint
+curl -X POST localhost:8000/v1/auth/register -H 'content-type: application/json' \
+  -d '{"email": "ada@example.com", "password": "a long passphrase"}'
+curl -X POST localhost:8000/v1/auth/login -H 'content-type: application/json' \
+  -d '{"email": "ada@example.com", "password": "a long passphrase"}'   # -> access_token
+curl localhost:8000/v1/users/me -H "Authorization: Bearer <access_token>"
 ```
 
 ## Development
@@ -52,6 +63,7 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 
 - [Project description](project_description.md): features, data model, milestones
 - [Database](docs/database.md): tables, constraints, indexes, migrations
+- [Authentication](docs/auth.md): tokens, rotation, reuse detection, password handling
 - [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)

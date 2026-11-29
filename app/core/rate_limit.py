@@ -31,9 +31,10 @@ UNKNOWN_CLIENT = "unknown"
 def client_key(request: Request) -> str:
     """Identify the caller for rate limiting.
 
-    Uses the client IP. Behind a reverse proxy, run uvicorn with
-    ``--proxy-headers --forwarded-allow-ips=<proxy ip>`` so this is the real
-    client rather than the proxy.
+    Uses the client IP. uvicorn replaces it with the ``X-Forwarded-For`` value
+    only for connections from ``--forwarded-allow-ips`` (default 127.0.0.1).
+    Behind a reverse proxy, set that to the proxy's address; never to ``*`` on
+    a directly exposed server, or clients could pick their own rate-limit key.
     """
     return request.client.host if request.client else UNKNOWN_CLIENT
 

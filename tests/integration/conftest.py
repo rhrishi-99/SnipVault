@@ -11,15 +11,20 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 from testcontainers.community.postgres import PostgresContainer
 
 from app.core.config import Settings
+from app.db.session import get_session
+from app.main import create_app
+from tests.conftest import make_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -76,10 +81,23 @@ async def db_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 @pytest.fixture
 def db_settings(migrated_db: str) -> Settings:
     """Settings for a full app backed by the test database."""
-    return Settings(
-        _env_file=None,
-        environment="test",
-        log_level="debug",
-        log_json=False,
-        database_url=SecretStr(migrated_db),
-    )
+    return make_settings(database_url=SecretStr(migrated_db))
+
+
+@pytest.fixture
+def db_app(db_settings: Settings, db_session: AsyncSession) -> FastAPI:
+    """The real app, with every request using the test's rolled-back session."""
+    app = create_app(db_settings)
+
+    async def test_session() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    app.dependency_overrides[get_session] = test_session
+    return app
+
+
+@pytest.fixture
+async def db_client(db_app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=db_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
