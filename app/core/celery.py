@@ -54,6 +54,9 @@ def create_celery(settings: Settings) -> Celery:
         task_acks_late=True,
         task_reject_on_worker_lost=True,
         worker_prefetch_multiplier=1,
+        # Let structlog's JSON lines reach stdout as-is. By default Celery captures
+        # stdout and re-logs every line as a WARNING, breaking the JSON.
+        worker_redirect_stdouts=False,
         result_expires=settings.export_result_ttl_seconds,
         task_publish_retry=False,
         broker_connection_timeout=timeout,
