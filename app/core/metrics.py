@@ -50,3 +50,31 @@ RATE_LIMIT_REJECTIONS = Counter(
     ["limiter"],
     registry=registry,
 )
+
+CACHE_LOOKUPS = Counter(
+    "snipvault_cache_lookups_total",
+    "Snippet cache lookups by tier (l1 = in-process, l2 = Redis) and result "
+    "(hit, miss, stale = present but outdated, error = Redis unavailable).",
+    ["tier", "result"],
+    registry=registry,
+)
+
+REDIS_ERRORS = Counter(
+    "snipvault_redis_errors_total",
+    "Redis operations that failed and were skipped (the app degrades instead of failing).",
+    ["operation"],
+    registry=registry,
+)
+
+SEARCH_INDEX_REBUILDS = Counter(
+    "snipvault_search_index_rebuilds_total",
+    "Times a process rebuilt its autocomplete index.",
+    registry=registry,
+)
+
+SEARCH_INDEX_REBUILD_DURATION = Histogram(
+    "snipvault_search_index_rebuild_duration_seconds",
+    "Time to rebuild the autocomplete index from Postgres.",
+    buckets=(0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1.0, 5.0),
+    registry=registry,
+)

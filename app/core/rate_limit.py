@@ -55,16 +55,31 @@ def rate_limit(
         An async dependency that raises ``RateLimitedError`` (429) when the
         client is over its limit.
     """
-    refill_rate = capacity / per_seconds
 
     async def enforce(request: Request) -> None:
-        limiters: dict[str, KeyedRateLimiter] = request.app.state.rate_limiters
-        limiter = limiters.get(name)
-        if limiter is None:
-            limiter = limiters.setdefault(name, KeyedRateLimiter(capacity, refill_rate))
-        decision = limiter.try_acquire(client_key(request), time.monotonic())
-        if not decision.allowed:
-            RATE_LIMIT_REJECTIONS.labels(name).inc()
-            raise RateLimitedError(retry_after_seconds=max(1, math.ceil(decision.retry_after)))
+        check_rate_limit(
+            request, name, key=client_key(request), capacity=capacity, per_seconds=per_seconds
+        )
 
     return enforce
+
+
+def check_rate_limit(
+    request: Request, name: str, *, key: str, capacity: int, per_seconds: float
+) -> None:
+    """Spend one token from ``key``'s bucket in limiter ``name``.
+
+    The building block for both IP-keyed limits (``rate_limit``) and per-user
+    limits (``app.api.deps.user_rate_limit``).
+
+    Raises:
+        RateLimitedError: If ``key`` is over the limit.
+    """
+    limiters: dict[str, KeyedRateLimiter] = request.app.state.rate_limiters
+    limiter = limiters.get(name)
+    if limiter is None:
+        limiter = limiters.setdefault(name, KeyedRateLimiter(capacity, capacity / per_seconds))
+    decision = limiter.try_acquire(key, time.monotonic())
+    if not decision.allowed:
+        RATE_LIMIT_REJECTIONS.labels(name).inc()
+        raise RateLimitedError(retry_after_seconds=max(1, math.ceil(decision.retry_after)))

@@ -37,6 +37,23 @@ class Settings(BaseSettings):
     db_max_overflow: int = 10
     db_echo: bool = False
 
+    # Required. May contain a password in production. Format: redis://[:password@]host:port/db
+    redis_url: SecretStr
+    # Redis is a cache here, never the source of truth: if it's slow or down,
+    # requests fall back to Postgres after this timeout instead of hanging.
+    redis_timeout_seconds: float = Field(default=0.5, gt=0)
+
+    # Snippet cache: per-process LRU (tier 1) in front of Redis (tier 2).
+    cache_l1_capacity: int = Field(default=1024, ge=1)
+    cache_l1_ttl_seconds: float = Field(default=30, gt=0)
+    cache_l2_ttl_seconds: int = Field(default=300, gt=0)
+
+    # Autocomplete index: how often a process asks Redis whether public
+    # snippets changed (0 = every request), and how often it rebuilds anyway
+    # when Redis can't be reached.
+    search_check_interval_seconds: float = Field(default=5, ge=0)
+    search_fallback_rebuild_seconds: float = Field(default=60, gt=0)
+
     # Required: signs every token. Generate with
     #   python -c "import secrets; print(secrets.token_urlsafe(48))"
     jwt_secret: SecretStr
