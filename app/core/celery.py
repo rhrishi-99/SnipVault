@@ -25,10 +25,14 @@ from kombu.exceptions import OperationalError
 from redis.exceptions import RedisError
 
 from app.core.config import Settings
+from app.core.errors import current_request_id
+from app.core.metrics import JOBS_ENQUEUED
 
 EXPORT_TASK = "snipvault.export_snippets"
 PURGE_SHARE_LINKS_TASK = "snipvault.purge_expired_share_links"
 PURGE_REFRESH_TOKENS_TASK = "snipvault.purge_expired_refresh_tokens"
+# Celery message header carrying the ID of the request that enqueued a job.
+REQUEST_ID_HEADER = "snipvault_request_id"
 
 
 def create_celery(settings: Settings) -> Celery:
@@ -95,12 +99,18 @@ class JobQueue:
         Raises:
             QueueUnavailableError: If the broker can't be reached.
         """
+        # The enqueuing request's ID travels in a message header, so the worker's
+        # log lines for this job carry the same request_id as the API's.
+        headers = {REQUEST_ID_HEADER: current_request_id() or ""}
         try:
-            await asyncio.to_thread(self._celery.send_task, task_name, args=args, task_id=job_id)
+            await asyncio.to_thread(
+                self._celery.send_task, task_name, args=args, task_id=job_id, headers=headers
+            )
         # RuntimeError: sending also prepares the result backend, which raises it
         # once it gives up reconnecting (see `status`).
         except (OperationalError, RedisError, OSError, RuntimeError) as exc:
             raise QueueUnavailableError(str(exc)) from exc
+        JOBS_ENQUEUED.labels(task_name).inc()
 
     async def status(self, job_id: str) -> tuple[str, object]:
         """``(celery_state, result)``; the result is None until the state is SUCCESS.
