@@ -1,0 +1,25 @@
+# Production on EKS (infra/terraform). Deploy with infra/k8s/deploy.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+# The ECR repository from `terraform output ecr_repository_url`. Tags are immutable
+# there, so a tag names exactly one build.
+images:
+  - name: snipvault
+    newName: 123456789012.dkr.ecr.us-east-1.amazonaws.com/snipvault
+    newTag: 1.0.0
+
+configMapGenerator:
+  - name: snipvault-config
+    behavior: merge
+    envs:
+      - config.env
+
+patches:
+  - path: ingress-host.yaml
+    target:
+      kind: Ingress
+      name: snipvault

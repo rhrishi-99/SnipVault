@@ -1,0 +1,52 @@
+# Brings the schema to head. Runs once per release (see infra/k8s/deploy.sh: a Job's pod
+# template is immutable, so the script deletes the previous Job before applying).
+# Re-running it is harmless: at head, `alembic upgrade head` does nothing.
+#
+# The API and worker don't start until the schema is at head (their wait-for-migrations
+# init container), so new code never runs against an old schema. Old pods keep serving
+# during a rollout, so migrations must stay backward compatible (expand, then contract).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: snipvault-migrate
+  labels:
+    app.kubernetes.io/name: snipvault
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: snipvault
+        app.kubernetes.io/component: migrate
+    spec:
+      serviceAccountName: snipvault
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: snipvault
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: snipvault-config
+            - secretRef:
+                name: snipvault-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
