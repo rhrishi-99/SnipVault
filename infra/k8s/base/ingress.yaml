@@ -1,0 +1,40 @@
+# Public entry point, served by ingress-nginx. It plays the role infra/nginx/nginx.conf
+# plays in docker compose:
+#   - Only the API's public paths are routed, so /metrics is unreachable from outside.
+#   - Request bodies are capped just above the largest valid snippet.
+#   - The controller fills X-Forwarded-For from the connection and ignores the client's
+#     copy (its default, use-forwarded-headers: false), so rate limits key on real IPs.
+#   - It generates X-Request-ID, which the API adopts.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: snipvault
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 256k
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /v1
+            pathType: Prefix
+            backend:
+              service:
+                name: snipvault-api
+                port:
+                  name: http
+          - path: /docs
+            pathType: Exact
+            backend:
+              service:
+                name: snipvault-api
+                port:
+                  name: http
+          - path: /openapi.json
+            pathType: Exact
+            backend:
+              service:
+                name: snipvault-api
+                port:
+                  name: http

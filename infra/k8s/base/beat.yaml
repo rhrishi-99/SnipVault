@@ -1,0 +1,59 @@
+# Celery Beat: enqueues the hourly and daily purges. Exactly one may run, or every purge
+# would be scheduled twice: one replica, and Recreate so a rollout never overlaps two.
+# (The purges are idempotent, so a brief overlap would waste work, not corrupt data.)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: snipvault-beat
+  labels:
+    app.kubernetes.io/name: snipvault
+    app.kubernetes.io/component: beat
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: snipvault
+      app.kubernetes.io/component: beat
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: snipvault
+        app.kubernetes.io/component: beat
+    spec:
+      serviceAccountName: snipvault
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: beat
+          image: snipvault
+          command: ["celery", "-A", "app.workers", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+          envFrom:
+            - configMapRef:
+                name: snipvault-config
+            - secretRef:
+                name: snipvault-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi

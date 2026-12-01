@@ -1,0 +1,8 @@
+# Copy to backend.hcl (gitignored), then: terraform init -backend-config=backend.hcl
+# The bucket is created once, by hand or a bootstrap stack, with versioning and
+# encryption on: the state contains generated passwords.
+bucket       = "my-company-terraform-state"
+key          = "snipvault/production.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true

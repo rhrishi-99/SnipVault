@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (gitignored) and adjust.
+region      = "us-east-1"
+environment = "production"
+
+# Who may reach the Kubernetes API: your office, VPN, or CI runner addresses.
+cluster_endpoint_allowed_cidrs = ["203.0.113.0/24"]
+
+# Cheaper, less available settings for a trial environment:
+# single_nat_gateway = true
+# db_multi_az        = false

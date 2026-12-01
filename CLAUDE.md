@@ -203,7 +203,16 @@ uv run python tests/smoke/stack_smoke.py          # end-to-end check against it 
 
 # Load test
 uv run locust -f tests/load/locustfile.py --host http://localhost:8000
+
+# Infra validation (Docker only; no cluster or AWS account). CI runs the same, pinned images.
+docker run --rm -v "$PWD/infra/k8s:/k8s:ro" registry.k8s.io/kustomize/kustomize:v5.4.3 build /k8s/overlays/production \
+  | docker run -i --rm ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary -kubernetes-version 1.33.0 -
+docker run --rm -v "$PWD/infra/terraform:/tf" -w /tf hashicorp/terraform:1.10.5 init -backend=false   # then: validate
 ```
+
+**Infra is validated, never applied.** Don't run `terraform plan`/`apply` or `kubectl apply` against a real account or a cluster you didn't create for the task (`project_description.md` non-goals). Commit `.terraform.lock.hcl`; never commit `*.tfvars`, `backend.hcl`, or state. In Git Bash, set `MSYS_NO_PATHCONV=1` for `docker run -v` commands.
+
+**Deploy config is tested against the app** (`tests/unit/test_deploy_config.py`): a new setting with no default must also be added to the Terraform secret in `infra/terraform/app.tf`; a ConfigMap key must be a real setting. A release bumps the version in `pyproject.toml`, `app/__init__.py`, and the k8s `newTag`s together.
 
 The `uv run` commands above are the reference. `make` isn't installed on Windows by default, so if a `Makefile` is added, treat it as a shortcut, not the only way to run something.
 

@@ -1,0 +1,185 @@
+# The HTTP API: one uvicorn process per pod, scaled by replicas (docs/deployment.md).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: snipvault-api
+  labels:
+    app.kubernetes.io/name: snipvault
+    app.kubernetes.io/component: api
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: snipvault
+      app.kubernetes.io/component: api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: snipvault
+        app.kubernetes.io/component: api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: snipvault
+      # preStop (5 s) + uvicorn's graceful shutdown (20 s) fit inside this.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: snipvault
+              app.kubernetes.io/component: api
+      initContainers:
+        # Start only once the migrate Job has brought the schema to head.
+        - name: wait-for-migrations
+          image: snipvault
+          command:
+            - sh
+            - -c
+            - until alembic current 2>/dev/null | grep -q '(head)'; do echo 'waiting for migrations'; sleep 3; done
+          envFrom:
+            - configMapRef:
+                name: snipvault-config
+            - secretRef:
+                name: snipvault-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: api
+          image: snipvault
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            # uvicorn trusts X-Forwarded-For from any peer. Safe only because the
+            # NetworkPolicy lets nothing but the ingress controller (and Prometheus)
+            # reach this port, and the controller overwrites the header.
+            - name: FORWARDED_ALLOW_IPS
+              value: "*"
+          envFrom:
+            - configMapRef:
+                name: snipvault-config
+            - secretRef:
+                name: snipvault-secrets
+          # GET /v1/health is liveness only (no database check), so a database outage
+          # doesn't make Kubernetes restart every API pod at once.
+          startupProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            # Keep serving while the endpoint removal reaches the ingress controller,
+            # so a rollout drops no requests.
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          # No CPU limit: throttling would add latency; the request drives scheduling
+          # and autoscaling. Memory is capped (argon2 uses 64 MiB per login in flight).
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: snipvault-api
+  labels:
+    app.kubernetes.io/name: snipvault
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    app.kubernetes.io/name: snipvault
+    app.kubernetes.io/component: api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: snipvault-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: snipvault-api
+  # maxReplicas is bounded by Postgres connections: each pod can open
+  # db_pool_size + db_max_overflow of them (docs/infrastructure.md).
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: snipvault-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: snipvault
+      app.kubernetes.io/component: api

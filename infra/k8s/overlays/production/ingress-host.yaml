@@ -1,0 +1,10 @@
+# Serve one host name over TLS. The certificate Secret is created by cert-manager or by
+# hand (docs/infrastructure.md).
+- op: add
+  path: /spec/rules/0/host
+  value: snipvault.example.com
+- op: add
+  path: /spec/tls
+  value:
+    - hosts: [snipvault.example.com]
+      secretName: snipvault-tls

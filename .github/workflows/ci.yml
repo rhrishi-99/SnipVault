@@ -74,6 +74,20 @@ jobs:
         run: docker compose --profile observability config --quiet
       - name: Workflow files (actionlint)
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+      - name: Kubernetes manifests (kustomize build + kubeconform)
+        run: |
+          for dir in base overlays/production; do
+            echo "::group::$dir"
+            docker run --rm -v "$PWD/infra/k8s:/k8s:ro" registry.k8s.io/kustomize/kustomize:v5.4.3 build "/k8s/$dir" \
+              | docker run -i --rm ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary -kubernetes-version 1.33.0 -
+            echo "::endgroup::"
+          done
+      - name: Terraform (fmt + validate; never planned or applied)
+        run: |
+          tf() { docker run --rm -v "$PWD/infra/terraform:/tf" -w /tf hashicorp/terraform:1.10.5 "$@"; }
+          tf fmt -check -recursive -diff
+          tf init -backend=false -input=false -lockfile=readonly
+          tf validate
 
   stack:
     name: Docker image and full-stack smoke test

@@ -1,0 +1,58 @@
+# Ingress firewall for the namespace: deny everything, then allow only what's needed.
+# (On EKS these are enforced by the VPC CNI's network policy agent, which
+# infra/terraform turns on.) Egress is left open: pods reach RDS, ElastiCache, and DNS,
+# and the AWS security groups already limit who can talk to the databases.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# The API: from the ingress controller (client traffic) and Prometheus (/metrics).
+# Nothing else may reach it, which is what makes FORWARDED_ALLOW_IPS="*" safe.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: snipvault-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: snipvault
+      app.kubernetes.io/component: api
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 8000
+          protocol: TCP
+---
+# The worker serves only metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: snipvault-worker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: snipvault
+      app.kubernetes.io/component: worker
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 9101
+          protocol: TCP
