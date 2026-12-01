@@ -6,7 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
+The first release: every milestone in `project_description.md` is complete.
+
 ### Added
+- Kubernetes manifests (kustomize base + production overlay): API with autoscaling and a
+  disruption budget, Celery worker and Beat, a migrations Job with `wait-for-migrations` init
+  containers, ingress routing only public paths, network policies, and pods that pass the
+  `restricted` Pod Security level (non-root, read-only root filesystem, no capabilities).
+- Terraform for AWS (validated, not applied): VPC across three AZs, EKS with network policy
+  enforcement, multi-AZ RDS Postgres 16 with forced TLS, ElastiCache Redis 7 with TLS and
+  auth, ECR, and the app's secrets in Secrets Manager.
+- CI validates the manifests (kustomize + kubeconform) and the Terraform (`fmt`, `validate`).
+- Tests that keep the deploy config in step with the app: ConfigMap keys are real settings,
+  the Terraform secret provides exactly the required ones, and versions agree.
 - Production Docker image (multi-stage, uv, non-root, health check) and a full-stack
   docker compose: migrate, API, worker, Beat, and nginx in front.
 - nginx reverse proxy: unspoofable client IPs for rate limits, request IDs, hidden
@@ -61,6 +75,7 @@ All notable changes to this project are documented here. The format follows
   counter's UPDATE.
 
 ### Changed
+- The version (`1.0.0`) has one source in code, `app.__version__`, which the API reports.
 - Production runs one uvicorn process per container instead of gunicorn workers.
 - Worker logs are written as plain JSON lines (Celery no longer re-wraps stdout).
 - Line endings are normalized to LF (`.gitattributes`).
@@ -70,3 +85,6 @@ All notable changes to this project are documented here. The format follows
 - The server starts with `uvicorn app.main:create_app --factory`; there is no module-level
   app.
 - `SNIPVAULT_DATABASE_URL` is required.
+
+[Unreleased]: https://github.com/rhrishi-99/SnipVault/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/rhrishi-99/SnipVault/releases/tag/v1.0.0
