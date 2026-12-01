@@ -5,10 +5,9 @@
 A self-hosted code snippet manager with a REST API, built as a production-shaped Python
 backend.
 
-> **Status:** in development. Done so far: app skeleton, health check, configuration,
-> structured logging, RFC 7807 errors, Prometheus metrics, the PostgreSQL schema with
-> migrations, rate limiting, authentication, and the snippets API. See the
-> [milestone plan](project_description.md#milestones).
+> **Status:** v1.0.0. Every milestone in the [plan](project_description.md#milestones) is
+> done. The Kubernetes and AWS config is validated in CI but has never been applied to a
+> real account (deliberately: see [Infrastructure](docs/infrastructure.md)).
 
 ## What this project demonstrates
 
@@ -37,8 +36,24 @@ backend.
   clean-up, idempotent tasks with late acks; tested end to end with a real worker
 - **Shipping**: multi-stage non-root Docker image, full-stack docker compose behind nginx,
   and GitHub Actions CI that ends by booting the whole stack and smoke-testing it
-- **Coming next**:
-  Kubernetes, and Terraform
+- **Infrastructure as code**: kustomize manifests for EKS (hardened pods under the `restricted`
+  Pod Security level, autoscaling, network policies, migrations before rollout) and Terraform
+  for AWS (VPC, EKS, multi-AZ RDS, encrypted ElastiCache, ECR, Secrets Manager), validated in
+  CI; tests check the deploy config against the app's settings
+
+## Architecture
+
+```
+client ──► nginx / ingress ──► API (FastAPI, N replicas) ──► PostgreSQL (source of truth)
+                                   │    in-process LRU ──► Redis (shared cache, counters)
+                                   └──► Redis queue ──► Celery worker ◄── Celery Beat
+            Prometheus ──scrapes──► API /metrics, worker :9101 ──► Grafana dashboard, alerts
+```
+
+Routers are thin and delegate to services, which own all database access; the hand-written
+data structures in `app/ds/` have no framework imports and no I/O. Redis holds only derived
+data, so the app keeps working, more slowly, when Redis is down. More in
+[Deployment](docs/deployment.md) and [Infrastructure](docs/infrastructure.md).
 
 ## Quickstart: the whole system in Docker
 
@@ -86,6 +101,7 @@ uv run ruff check .          # lint
 uv run ruff format --check . # formatting
 uv run mypy app              # type check
 uv run pytest --cov=app      # tests with coverage (integration tests need Docker running)
+uv run pytest tests/unit --cov=app/ds --cov-fail-under=100   # data structures: 100% gate
 ```
 
 ## Docs
@@ -99,7 +115,8 @@ uv run pytest --cov=app      # tests with coverage (integration tests need Docke
 - [Background jobs](docs/background-jobs.md): Celery, exports, share links, scheduled purges
 - [Observability](docs/observability.md): dashboard, alerts, following a request into its jobs
 - [Deployment](docs/deployment.md): image, compose stack, nginx, CI
+- [Infrastructure](docs/infrastructure.md): Kubernetes manifests, Terraform for AWS
 - [Rate limiting](docs/rate-limiting.md): token bucket, limits, trade-offs
 - [Errors, logging, and request IDs](docs/errors.md)
 - [Metrics](docs/metrics.md)
-- [API changelog](docs/api-changelog.md)
+- [API changelog](docs/api-changelog.md) and [changelog](CHANGELOG.md)

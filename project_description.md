@@ -122,13 +122,15 @@ Each milestone is one PR.
 | 5 | Snippets | CRUD, tags, public feed, filters, cursor pagination, view counts |
 | 6 | Data structures | Trie and LRU cache, with Hypothesis property tests |
 | 7 | Caching + limits | Per-user limits on authenticated endpoints, two-tier cache, autocomplete endpoint |
-
-Milestone 4 was split so that no unauthenticated endpoint ever exists on `main` without a
-rate limit: the token bucket moved forward from milestone 6.
 | 8 | Background jobs | Celery + Beat, share links, export jobs, purge tasks |
 | 9 | Observability | Request/cache/job metrics, Grafana dashboard, `docs/metrics.md` |
 | 10 | Shipping | Dockerfile, full-stack docker-compose, GitHub Actions CI, nginx config |
 | 11 | Infra + release | kustomize manifests, Terraform for AWS (validated, not applied), README, CHANGELOG, `v1.0.0` |
+
+All milestones are complete as of `v1.0.0`.
+
+Milestone 4 was split so that no unauthenticated endpoint ever exists on `main` without a
+rate limit: the token bucket moved forward from milestone 6.
 
 ---
 

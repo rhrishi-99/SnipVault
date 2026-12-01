@@ -75,7 +75,14 @@ other proxy, set it to that proxy's address.
 |---|---|
 | Lint and type check | Ruff lint, Ruff format, `mypy --strict` |
 | Tests and coverage | full suite (Postgres, Redis, and a Celery worker via testcontainers) with warnings as errors; 85% overall coverage gate; 100% on `app/ds/` |
-| Validate configs | `promtool` on both Prometheus configs and the alert rules; `nginx -t`; compose file; `actionlint` on the workflows |
+| Validate configs | `promtool` on both Prometheus configs and the alert rules; `nginx -t`; compose file; `actionlint` on the workflows; kustomize + kubeconform on the Kubernetes manifests; `terraform fmt` + `validate` |
 | Docker image and full-stack smoke test | builds the image, starts the whole compose stack, checks the API runs as non-root, and runs `tests/smoke/stack_smoke.py` through nginx (health, hidden metrics, auth, snippets, cache, autocomplete, an export through the worker, share links) |
 
-Merges go through pull requests, squash-merged, with CI green.
+Merges go through pull requests, squash-merged, with CI green. The config job also validates
+the Kubernetes manifests and the Terraform ([infrastructure.md](infrastructure.md)).
+
+## Beyond compose
+
+Production on Kubernetes (EKS) with managed Postgres and Redis is described in
+[infrastructure.md](infrastructure.md): same image, same roles, with the migrate step as a
+Job and nginx's job done by an ingress controller.

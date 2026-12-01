@@ -2,7 +2,9 @@
 
 Changes to the public HTTP API, newest first.
 
-## Unreleased
+## 1.0.0 (2026-12-01)
+
+The first release: everything below is the initial API.
 
 ### Added
 - **Share links**: `POST /v1/snippets/{id}/share-links` `{ttl_hours}` (1–168) → `201` with the
