@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app import __version__
 from app.api import metrics
 from app.api.router import api_router
 from app.core.celery import JobQueue, create_celery
@@ -53,7 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings.log_level, json=settings.log_json)
 
-    app = FastAPI(title="SnipVault", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="SnipVault", version=__version__, lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = build_engine(settings)
     app.state.sessionmaker = build_sessionmaker(app.state.engine)
