@@ -24,3 +24,11 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Terraform: provider/module cache, local state, real variable and backend files
+# (commit .terraform.lock.hcl and the *.example files)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+backend.hcl
